@@ -161,7 +161,11 @@
 		justify-self: end;
 		transition: opacity var(--fast) var(--ease);
 	}
+	/* Tools share the proof's cell; they must sit above it (a faded proof still paints on
+	   top of in-flow siblings and would swallow clicks). */
 	.tools {
+		position: relative;
+		z-index: 1;
 		grid-area: proof;
 		justify-self: end;
 		display: flex;
@@ -185,6 +189,7 @@
 	.step:hover .proof,
 	.step:focus-within .proof {
 		opacity: 0;
+		pointer-events: none;
 	}
 
 	/* The lacing: a cord from the loop card around its body, carrying the count. */

@@ -38,7 +38,8 @@
 	}
 </script>
 
-<span class="duration">
+<!-- Lock the unit while editing, so typing 320 → 3200 doesn't flip to seconds mid-number. -->
+<span class="duration" onfocusin={() => (chosen ??= unit)}>
 	<NumberField
 		value={amount}
 		{label}

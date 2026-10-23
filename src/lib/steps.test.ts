@@ -52,6 +52,12 @@ describe('step tree', () => {
 		expect(c.steps.map((s) => s.id)).not.toContain('b');
 	});
 
+	test('duplicate works on proxied (reactive) steps, as the editor holds them', () => {
+		const t = tree().map((s) => new Proxy(s, {}));
+		expect(duplicate(t, ['a'])).toHaveLength(1);
+		expect(order(t)).toHaveLength(6);
+	});
+
 	test('move between levels and refuse moving a loop into itself', () => {
 		const t = tree();
 		expect(move(t, ['a'], { into: 'L' })).toBe(true);

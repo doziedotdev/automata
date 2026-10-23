@@ -85,7 +85,9 @@ function contains(step: Step, id: string): boolean {
 
 /** Deep copy with fresh ids. */
 export function cloneStep(s: Step): Step {
-	const copy = structuredClone(s) as Step;
+	// Steps are plain JSON data. JSON (not structuredClone) also copies the live, reactive
+	// steps the editor holds, which structuredClone refuses.
+	const copy = JSON.parse(JSON.stringify(s)) as Step;
 	const reid = (x: Step) => {
 		x.id = newId();
 		if (x.kind === 'repeat') x.steps.forEach(reid);

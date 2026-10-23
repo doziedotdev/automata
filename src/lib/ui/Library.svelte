@@ -25,6 +25,13 @@
 		return m.repeat === 0 ? 'runs until stopped' : m.repeat === 1 ? 'runs once' : `runs ${m.repeat}×`;
 	}
 
+	/** Run a row action. Read the macro id before closing the menu: closing clears it. */
+	function act(fn: (id: string) => unknown) {
+		const id = menuFor?.id;
+		menuFor = null;
+		if (id) void fn.call(app, id);
+	}
+
 	export function focusSearch() {
 		search?.focus();
 	}
@@ -88,11 +95,10 @@
 />
 
 {#if menuFor}
-	{@const id = menuFor.id}
 	<div class="row-menu" role="menu" style:top="{menuFor.top}px" style:left="{menuFor.left}px">
-		<button role="menuitem" onclick={() => ((menuFor = null), app.duplicateMacro(id))}><Copy size={14} /> Duplicate</button>
-		<button role="menuitem" onclick={() => ((menuFor = null), app.exportMacro(id))}><Upload size={14} /> Export to share…</button>
-		<button role="menuitem" class="danger" onclick={() => ((menuFor = null), app.deleteMacro(id))}><Trash2 size={14} /> Delete</button>
+		<button role="menuitem" onclick={() => act(app.duplicateMacro)}><Copy size={14} /> Duplicate</button>
+		<button role="menuitem" onclick={() => act(app.exportMacro)}><Upload size={14} /> Export to share…</button>
+		<button role="menuitem" class="danger" onclick={() => act(app.deleteMacro)}><Trash2 size={14} /> Delete</button>
 	</div>
 {/if}
 

@@ -1,0 +1,410 @@
+// Application state. One instance, created at startup; components read its fields and
+// call its methods. Every change to a macro goes through `edit`, which records undo
+// history and schedules an autosave.
+
+import { api, chooseExportPath, chooseImportPath, inTauri, on } from './api';
+import { newId } from './id';
+import * as tree from './steps';
+import { formatClock, plural } from './format';
+import type {
+	HotkeyStatus, Macro, Point, Progress, RecordOptions, RecordState, RecordingSummary,
+	RunEnded, Settings, Step
+} from './types';
+
+export interface Toast {
+	id: number;
+	kind: 'info' | 'error' | 'success';
+	message: string;
+	action?: { label: string; run: () => void };
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+	runHotkey: 'F6',
+	pauseHotkey: 'F7',
+	recordHotkey: 'F9',
+	countdownSecs: 3,
+	showHud: true,
+	minimizeWhileRecording: true,
+	recordKeepMoves: true,
+	recordKeepWaits: true,
+	recordMergeTyping: true,
+	theme: 'system',
+	onboarded: false
+};
+
+type Snapshot = Pick<Macro, 'name' | 'steps' | 'repeat' | 'speed' | 'hotkey'>;
+
+const HISTORY_LIMIT = 200;
+/** Edits with the same key closer together than this merge into one undo step. */
+const MERGE_WINDOW_MS = 1200;
+const SAVE_DELAY_MS = 350;
+
+class AppState {
+	ready = $state(false);
+	version = $state('');
+	screen = $state({ left: 0, top: 0, width: 1920, height: 1080 });
+	macros = $state<Macro[]>([]);
+	broken = $state<string[]>([]);
+	selectedId = $state<string | null>(null);
+	settings = $state<Settings>({ ...DEFAULT_SETTINGS });
+	hotkeys = $state<HotkeyStatus[]>([]);
+	progress = $state<Progress | null>(null);
+	lastRun = $state<RunEnded | null>(null);
+	record = $state<RecordState>({ phase: 'idle', countdownMs: 0, elapsedMs: 0, events: 0 });
+	review = $state<RecordingSummary | null>(null);
+	pick = $state<{ live: Point | null } | null>(null);
+	toasts = $state<Toast[]>([]);
+	view = $state<'blocks' | 'script'>('blocks');
+	/** Selected step ids in the editor. */
+	selection = $state<string[]>([]);
+	settingsOpen = $state(false);
+
+	current = $derived(this.macros.find((m) => m.id === this.selectedId) ?? null);
+	running = $derived(this.progress !== null);
+	recording = $derived(this.record.phase !== 'idle');
+
+	#undo = new Map<string, Snapshot[]>();
+	#redo = new Map<string, Snapshot[]>();
+	#lastKey: string | null = null;
+	#lastTime = 0;
+	#saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+	#pickResolve: ((p: Point | null) => void) | null = null;
+	#toastId = 0;
+	historyVersion = $state(0);
+
+	async init() {
+		const boot = await api.bootstrap();
+		this.version = boot.version;
+		this.screen = boot.screen;
+		this.macros = boot.macros;
+		this.broken = boot.broken;
+		this.settings = { ...DEFAULT_SETTINGS, ...boot.settings };
+		this.hotkeys = boot.hotkeys;
+		const last = typeof localStorage !== 'undefined' ? safeGet('automata.selected') : null;
+		this.select(this.macros.find((m) => m.id === last)?.id ?? this.macros[0]?.id ?? null);
+
+		await Promise.all([
+			on('run:started', (p) => (this.progress = p)),
+			on('run:progress', (p) => {
+				if (this.progress) this.progress = p;
+			}),
+			on('run:ended', (e) => this.#runEnded(e)),
+			on('record:state', (s) => (this.record = s)),
+			on('record:stopped', (s) => (this.review = s)),
+			on('pick:move', (p) => {
+				if (this.pick) this.pick.live = p;
+			}),
+			on('pick:done', (p) => {
+				this.pick = null;
+				this.#pickResolve?.(p);
+				this.#pickResolve = null;
+			}),
+			on('hotkeys', (h) => (this.hotkeys = h)),
+			on('notice', (n) => this.toast(n.message, n.kind))
+		]);
+		if (!inTauri) {
+			// Preview switches for design-review screenshots (browser only).
+			const q = new URLSearchParams(location.search);
+			if (q.get('view') === 'script') this.view = 'script';
+			if (q.has('focus')) setTimeout(() => document.querySelector<HTMLElement>('.scroller')?.focus(), 200);
+		}
+		if (this.broken.length) {
+			this.toast(`${plural(this.broken.length, 'macro file')} could not be read and ${this.broken.length === 1 ? 'was' : 'were'} skipped: ${this.broken.join(', ')}`, 'error');
+		}
+		this.ready = true;
+	}
+
+	// --- library ----------------------------------------------------------------------
+
+	select(id: string | null) {
+		this.selectedId = id;
+		this.selection = [];
+		if (id) safeSet('automata.selected', id);
+		void api.setActiveMacro(id);
+	}
+
+	createMacro(name = 'Untitled macro', steps: Step[] = []): Macro {
+		const now = Date.now();
+		const m: Macro = { id: newId(), name: uniqueName(name, this.macros), steps, repeat: 1, speed: 1, hotkey: null, created: now, updated: now };
+		this.macros.push(m);
+		this.select(m.id);
+		this.#save(m.id, true);
+		return this.macros[this.macros.length - 1];
+	}
+
+	duplicateMacro(id: string) {
+		const src = this.macros.find((m) => m.id === id);
+		if (!src) return;
+		const copy = $state.snapshot(src) as Macro;
+		this.createMacro(`${src.name} copy`, copy.steps.map(tree.cloneStep));
+		const m = this.current!;
+		m.repeat = src.repeat;
+		m.speed = src.speed;
+		this.#save(m.id, true);
+	}
+
+	/** Delete with a few seconds to undo before the file is removed. */
+	deleteMacro(id: string) {
+		const index = this.macros.findIndex((m) => m.id === id);
+		if (index < 0) return;
+		const [m] = this.macros.splice(index, 1);
+		if (this.selectedId === id) this.select(this.macros[Math.min(index, this.macros.length - 1)]?.id ?? null);
+		let undone = false;
+		const timer = setTimeout(() => {
+			if (!undone) void api.deleteMacro(id).catch((e) => this.toast(String(e), 'error'));
+		}, 6000);
+		this.toast(`Deleted “${m.name}”`, 'info', {
+			label: 'Undo',
+			run: () => {
+				undone = true;
+				clearTimeout(timer);
+				this.macros.splice(index, 0, m);
+				this.select(m.id);
+			}
+		});
+	}
+
+	async importMacro() {
+		try {
+			const path = await chooseImportPath();
+			if (!path) return;
+			const m = await api.importMacro(path);
+			this.macros.push(m);
+			this.select(m.id);
+			this.toast(`Imported “${m.name}”`, 'success');
+		} catch (e) {
+			this.toast(String(e), 'error');
+		}
+	}
+
+	async exportMacro(id: string) {
+		const m = this.macros.find((x) => x.id === id);
+		if (!m) return;
+		if (!inTauri) return this.toast('Export needs the desktop app.', 'error');
+		try {
+			const path = await chooseExportPath(m.name);
+			if (!path) return;
+			await api.exportMacro(path, $state.snapshot(m) as Macro);
+			this.toast(`Exported “${m.name}”. Share the file; it opens with Import.`, 'success');
+		} catch (e) {
+			this.toast(String(e), 'error');
+		}
+	}
+
+	// --- editing ----------------------------------------------------------------------
+
+	/**
+	 * Change the current macro. `key` names a continuous edit (typing in one field);
+	 * consecutive edits with the same key merge into one undo step.
+	 */
+	edit(fn: (m: Macro) => void, key?: string) {
+		const m = this.current;
+		if (!m) return;
+		const t = Date.now();
+		const merge = key !== undefined && key === this.#lastKey && t - this.#lastTime < MERGE_WINDOW_MS;
+		if (!merge) {
+			const stack = this.#undo.get(m.id) ?? [];
+			stack.push(snapshot(m));
+			if (stack.length > HISTORY_LIMIT) stack.shift();
+			this.#undo.set(m.id, stack);
+			this.#redo.set(m.id, []);
+		}
+		this.#lastKey = key ?? null;
+		this.#lastTime = t;
+		fn(m);
+		m.updated = t;
+		this.historyVersion++;
+		this.#save(m.id);
+	}
+
+	/** Shorthand for editing the current macro's step tree. */
+	editSteps(fn: (steps: Step[]) => void, key?: string) {
+		this.edit((m) => fn(m.steps), key);
+	}
+
+	/** Change fields of one step. Repeated changes to the same field merge into one undo. */
+	set<S extends Step>(step: S, patch: Partial<S>, field?: string) {
+		this.edit(() => Object.assign(step, patch), field ? `${step.id}:${field}` : undefined);
+	}
+
+	canUndo = $derived.by(() => {
+		void this.historyVersion;
+		return !!this.current && (this.#undo.get(this.current.id)?.length ?? 0) > 0;
+	});
+	canRedo = $derived.by(() => {
+		void this.historyVersion;
+		return !!this.current && (this.#redo.get(this.current.id)?.length ?? 0) > 0;
+	});
+
+	undo() {
+		this.#travel(this.#undo, this.#redo);
+	}
+
+	redo() {
+		this.#travel(this.#redo, this.#undo);
+	}
+
+	#travel(from: Map<string, Snapshot[]>, to: Map<string, Snapshot[]>) {
+		const m = this.current;
+		if (!m) return;
+		const snap = from.get(m.id)?.pop();
+		if (!snap) return;
+		to.set(m.id, [...(to.get(m.id) ?? []), snapshot(m)]);
+		Object.assign(m, structuredClone(snap));
+		m.updated = Date.now();
+		this.#lastKey = null;
+		this.selection = this.selection.filter((id) => tree.find(m.steps, id));
+		this.historyVersion++;
+		this.#save(m.id);
+	}
+
+	#save(id: string, now = false) {
+		clearTimeout(this.#saveTimers.get(id));
+		const go = () => {
+			this.#saveTimers.delete(id);
+			const m = this.macros.find((x) => x.id === id);
+			if (m) api.saveMacro($state.snapshot(m) as Macro).catch((e) => this.toast(`Could not save “${m.name}”: ${e}`, 'error'));
+		};
+		if (now) go();
+		else this.#saveTimers.set(id, setTimeout(go, SAVE_DELAY_MS));
+	}
+
+	// --- running ----------------------------------------------------------------------
+
+	async run(countdown = true) {
+		const m = this.current;
+		if (!m || this.running || this.recording) return;
+		if (!tree.count(m.steps)) return this.toast('Add a step first: press A, or Record.', 'info');
+		await api.runMacro($state.snapshot(m) as Macro, countdown && this.settings.countdownSecs > 0);
+	}
+
+	stop() {
+		void api.stopRun();
+	}
+
+	togglePause() {
+		void api.togglePause();
+	}
+
+	#runEnded(e: RunEnded) {
+		this.progress = null;
+		this.lastRun = e;
+		const summary = `${plural(e.actions, 'action')} in ${formatClock(e.elapsedMs)}`;
+		if (e.reason === 'finished') this.toast(`Finished · ${summary}`, 'success');
+		else if (e.reason === 'stopped') this.toast(`Stopped · ${summary}`, 'info');
+		else this.toast(e.message ?? 'The run stopped with an error.', 'error');
+	}
+
+	// --- recording ----------------------------------------------------------------------
+
+	async startRecording() {
+		if (this.running || this.recording) return;
+		try {
+			await api.startRecording(this.settings.countdownSecs > 0);
+		} catch (e) {
+			this.toast(String(e), 'error');
+		}
+	}
+
+	stopRecording() {
+		void api.stopRecording();
+	}
+
+	async previewRecording(options: RecordOptions): Promise<Step[]> {
+		return api.recordingSteps(options);
+	}
+
+	async insertRecording(options: RecordOptions) {
+		const steps = await api.recordingSteps(options);
+		this.settings.recordKeepMoves = options.keepMoves;
+		this.settings.recordKeepWaits = options.keepWaits;
+		this.settings.recordMergeTyping = options.mergeTyping;
+		this.review = null;
+		if (!steps.length) return this.toast('The recording had no clicks or keys to insert.', 'info');
+		if (!this.current) {
+			this.createMacro(`Recording ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`);
+		}
+		const anchor = this.selection.at(-1) ?? null;
+		this.editSteps((s) => tree.insertAfter(s, anchor, steps));
+		this.selection = steps.map((s) => s.id);
+		this.toast(`Inserted ${plural(steps.length, 'step')} from the recording`, 'success');
+	}
+
+	discardRecording() {
+		this.review = null;
+		void api.discardRecording();
+	}
+
+	// --- picking a point on screen ------------------------------------------------------
+
+	pickPoint(): Promise<Point | null> {
+		if (this.pick) return Promise.resolve(null);
+		this.pick = { live: null };
+		return new Promise((resolve) => {
+			this.#pickResolve = resolve;
+			api.startPick().catch((e) => {
+				this.pick = null;
+				this.#pickResolve = null;
+				this.toast(String(e), 'error');
+				resolve(null);
+			});
+		});
+	}
+
+	// --- settings and feedback ------------------------------------------------------------
+
+	async saveSettings(patch: Partial<Settings>) {
+		const next = { ...$state.snapshot(this.settings), ...patch } as Settings;
+		this.settings = next;
+		try {
+			this.hotkeys = await api.saveSettings(next);
+		} catch (e) {
+			this.toast(String(e), 'error');
+		}
+	}
+
+	hotkeyFor(type: 'runToggle' | 'pause' | 'recordToggle'): HotkeyStatus | undefined {
+		return this.hotkeys.find((h) => h.action.type === type);
+	}
+
+	toast(message: string, kind: Toast['kind'] = 'info', action?: Toast['action']) {
+		const id = ++this.#toastId;
+		this.toasts.push({ id, kind, message, action });
+		if (this.toasts.length > 4) this.toasts.shift();
+		setTimeout(() => this.dismiss(id), kind === 'error' ? 9000 : action ? 6500 : 4000);
+	}
+
+	dismiss(id: number) {
+		const i = this.toasts.findIndex((t) => t.id === id);
+		if (i >= 0) this.toasts.splice(i, 1);
+	}
+}
+
+function snapshot(m: Macro): Snapshot {
+	const s = $state.snapshot(m) as Macro;
+	return { name: s.name, steps: s.steps, repeat: s.repeat, speed: s.speed, hotkey: s.hotkey };
+}
+
+function uniqueName(base: string, macros: Macro[]): string {
+	const names = new Set(macros.map((m) => m.name));
+	if (!names.has(base)) return base;
+	for (let i = 2; ; i++) if (!names.has(`${base} ${i}`)) return `${base} ${i}`;
+}
+
+function safeGet(key: string): string | null {
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
+function safeSet(key: string, value: string) {
+	try {
+		localStorage.setItem(key, value);
+	} catch {
+		/* storage unavailable: selection just isn't remembered */
+	}
+}
+
+export const app = new AppState();

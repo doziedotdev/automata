@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-23T00:00:00Z",
+  "title": "Design System: Automata",
+  "extensions": {
+    "colorMeta": {
+      "ground": { "role": "neutral", "displayName": "Indigo Cloth", "canonical": "#12141f", "theme": "dark", "tonalRamp": ["#090a15", "#21232f", "#3c3f4c", "#5a5d6b", "#797c8b", "#9a9ead", "#c0c3d3", "#eaeefe"] },
+      "ground-2": { "role": "neutral", "displayName": "Deep Cloth", "canonical": "#0e1019", "theme": "dark", "tonalRamp": ["#090b13", "#21232d", "#3c3f4a", "#5a5d69", "#7a7d89", "#9b9eab", "#c0c3d1", "#eaeefc"] },
+      "rail": { "role": "neutral", "displayName": "Rail Cloth", "canonical": "#161927", "theme": "dark", "tonalRamp": ["#080a17", "#202332", "#3b3f4f", "#595d6e", "#787c8e", "#999eb0", "#bec3d7", "#e8eeff"] },
+      "card": { "role": "neutral", "displayName": "Pressboard Card", "canonical": "#1d2131", "theme": "dark", "tonalRamp": ["#070a18", "#1f2333", "#3a3f50", "#585d70", "#777c90", "#989eb2", "#bdc3d9", "#e8eeff"] },
+      "card-hover": { "role": "neutral", "displayName": "Card Hover", "canonical": "#22273a", "theme": "dark", "tonalRamp": ["#070a1a", "#1e2336", "#393f53", "#565d72", "#767c93", "#969eb5", "#bcc3dc", "#e7eeff"] },
+      "card-sel": { "role": "neutral", "displayName": "Card Selected", "canonical": "#242a44", "theme": "dark", "tonalRamp": ["#06081f", "#1c223b", "#373e59", "#545c79", "#747c9b", "#949dbd", "#b9c3e4", "#e8eeff"] },
+      "line": { "role": "neutral", "displayName": "Line", "canonical": "#2a3045", "theme": "dark", "tonalRamp": ["#06091b", "#1d2337", "#383f55", "#565d74", "#757c95", "#969eb7", "#bbc3de", "#e7eeff"] },
+      "line-2": { "role": "neutral", "displayName": "Line Strong", "canonical": "#3a4159", "theme": "dark", "tonalRamp": ["#06091d", "#1d2339", "#383f56", "#555d76", "#747c97", "#959db9", "#bac3e0", "#e7eeff"] },
+      "ink": { "role": "neutral", "displayName": "Bone Ink", "canonical": "#ebe7db", "theme": "dark", "tonalRamp": ["#0e0b04", "#27241b", "#434036", "#615d53", "#817d72", "#a29e93", "#c8c4b8", "#f2eee2"] },
+      "ink-2": { "role": "neutral", "displayName": "Ink 2", "canonical": "#b1b5c4", "theme": "dark", "tonalRamp": ["#080a14", "#21232f", "#3c3f4c", "#5a5d6a", "#797d8b", "#9a9eac", "#bfc3d3", "#eaeefe"] },
+      "ink-3": { "role": "neutral", "displayName": "Ink 3", "canonical": "#8a90a6", "theme": "dark", "tonalRamp": ["#070a19", "#1f2334", "#3a3f52", "#575d71", "#777c92", "#979db4", "#bdc3da", "#e8eeff"] },
+      "hole": { "role": "neutral", "displayName": "Punched Hole", "canonical": "#0a0c13", "theme": "dark", "tonalRamp": ["#090b12", "#21242c", "#3d3f48", "#5a5d67", "#7a7d87", "#9b9ea8", "#c0c4ce", "#ebeef9"] },
+      "hole-rim": { "role": "neutral", "displayName": "Hole Rim", "canonical": "#343b52", "theme": "dark", "tonalRamp": ["#06091c", "#1d2338", "#383f56", "#555d75", "#747c96", "#959eb9", "#bac3e0", "#e7eeff"] },
+      "indigo": { "role": "primary", "displayName": "Indigo Thread", "canonical": "oklch(67.7% 0.152 274.9)", "theme": "dark", "tonalRamp": ["#060528", "#181859", "#2d2f8e", "#4751b2", "#6472d6", "#8797ef", "#b4c1fa", "#e8edff"] },
+      "indigo-strong": { "role": "primary", "displayName": "Indigo Strong", "canonical": "oklch(56.8% 0.182 272.5)", "theme": "dark", "tonalRamp": ["#040528", "#15195a", "#282f91", "#3f4cc2", "#5c70e3", "#8398ef", "#b2c1fa", "#e7eeff"] },
+      "indigo-tint": { "role": "primary", "displayName": "Indigo Tint", "canonical": "rgb(111 128 242 / 0.16)", "theme": "dark", "tonalRamp": ["#060528", "#181859", "#2d2f8e", "#4751b2", "#6472d6", "#8797ef", "#b4c1fa", "#e8edff"] },
+      "madder": { "role": "secondary", "displayName": "Madder Red", "canonical": "oklch(65.1% 0.161 31.8)", "theme": "dark", "tonalRamp": ["#210000", "#4d0000", "#7f0000", "#a52b18", "#cb503b", "#e37e6a", "#f5b1a3", "#ffe8e2"] },
+      "madder-strong": { "role": "secondary", "displayName": "Madder Strong", "canonical": "oklch(55.6% 0.169 31.8)", "theme": "dark", "tonalRamp": ["#210000", "#4d0000", "#7f0000", "#a82612", "#ce4c37", "#e37e6a", "#f5b1a3", "#ffe8e2"] },
+      "madder-tint": { "role": "secondary", "displayName": "Madder Tint", "canonical": "rgb(217 85 63 / 0.15)", "theme": "dark", "tonalRamp": ["#210000", "#4d0000", "#7f0000", "#a52b18", "#cb503b", "#e37e6a", "#f5b1a3", "#ffe8e2"] },
+      "weld": { "role": "tertiary", "displayName": "Weld Yellow", "canonical": "oklch(80.9% 0.138 85.2)", "theme": "dark", "tonalRamp": ["#180600", "#3c1b00", "#603500", "#805400", "#a27500", "#c3972a", "#dcc186", "#f8edd8"] },
+      "weld-tint": { "role": "tertiary", "displayName": "Weld Tint", "canonical": "rgb(233 185 73 / 0.14)", "theme": "dark", "tonalRamp": ["#180600", "#3c1b00", "#603500", "#805400", "#a27500", "#c3972a", "#dcc186", "#f8edd8"] },
+      "woad": { "role": "tertiary", "displayName": "Woad Green", "canonical": "oklch(71.5% 0.105 164.5)", "theme": "dark", "tonalRamp": ["#001304", "#003216", "#005031", "#00704e", "#31916d", "#57b38d", "#91d5b6", "#ddf5e9"] },
+      "thread-mouse": { "role": "category", "displayName": "Mouse Thread", "canonical": "#8d9bf3", "theme": "dark", "tonalRamp": ["#060528", "#191759", "#303482", "#4b54a5", "#6975c9", "#8996ee", "#b5c0fa", "#e8edff"] },
+      "thread-motion": { "role": "category", "displayName": "Motion Thread", "canonical": "#6fb4c8", "theme": "dark", "tonalRamp": ["#00101e", "#002b3c", "#00495a", "#1e687a", "#43889b", "#65aabe", "#8bd0e5", "#d9f4fc"] },
+      "thread-keys": { "role": "category", "displayName": "Keys Thread", "canonical": "#d2a879", "theme": "dark", "tonalRamp": ["#1c0300", "#3b1a00", "#5a3701", "#7a5527", "#9c7547", "#bf9667", "#e6bb8c", "#fcebd9"] },
+      "thread-time": { "role": "category", "displayName": "Time Thread", "canonical": "#8a8a85", "theme": "dark", "tonalRamp": ["#0b0b08", "#242420", "#40403c", "#5e5e59", "#7e7e79", "#9f9f9a", "#c4c4bf", "#efefe9"] },
+      "thread-loop": { "role": "category", "displayName": "Loop Thread", "canonical": "#ebe7db", "theme": "dark", "tonalRamp": ["#0e0b04", "#27241b", "#434036", "#615d53", "#817d72", "#a29e93", "#c8c4b8", "#f2eee2"] },
+      "on-thread": { "role": "neutral", "displayName": "On Thread White", "canonical": "#ffffff", "theme": "both", "tonalRamp": ["#0c0c0c", "#262626", "#424242", "#616161", "#808080", "#a1a1a1", "#c8c8c8", "#f2f2f2"] },
+      "ground-light": { "role": "neutral", "displayName": "Pressboard Ground", "canonical": "#e4e8e1", "theme": "light", "pairsWith": "ground", "tonalRamp": ["#0a0c08", "#222520", "#3e413b", "#5b5f59", "#7b7f78", "#9ca099", "#c2c6bf", "#ecf0e9"] },
+      "ground-2-light": { "role": "neutral", "displayName": "Pressboard Well", "canonical": "#d8ded4", "theme": "light", "pairsWith": "ground-2", "tonalRamp": ["#090d06", "#21261e", "#3d4239", "#5a6057", "#7a7f76", "#9ba097", "#c0c6bc", "#ebf1e7"] },
+      "rail-light": { "role": "neutral", "displayName": "Pressboard Rail", "canonical": "#dbe1d7", "theme": "light", "pairsWith": "rail", "tonalRamp": ["#090d06", "#21261e", "#3d4239", "#5a6057", "#7a7f76", "#9ba097", "#c0c6bc", "#ebf1e7"] },
+      "card-light": { "role": "neutral", "displayName": "Pale Card", "canonical": "#f4f6f1", "theme": "light", "pairsWith": "card", "tonalRamp": ["#0a0c09", "#232521", "#3f403c", "#5d5e5a", "#7c7e7a", "#9d9f9b", "#c3c5c0", "#edefea"] },
+      "card-hover-light": { "role": "neutral", "displayName": "Pale Card Hover", "canonical": "#eef1ea", "theme": "light", "pairsWith": "card-hover", "tonalRamp": ["#0a0c08", "#232520", "#3e413b", "#5c5f59", "#7c7e78", "#9da099", "#c2c5bf", "#edf0e9"] },
+      "card-sel-light": { "role": "neutral", "displayName": "Pale Card Selected", "canonical": "#e4e8fa", "theme": "light", "pairsWith": "card-sel", "tonalRamp": ["#080a16", "#212330", "#3c3f4d", "#595d6c", "#797c8c", "#9a9dae", "#bfc3d5", "#eaeeff"] },
+      "line-light": { "role": "neutral", "displayName": "Pressboard Line", "canonical": "#c8cfc3", "theme": "light", "pairsWith": "line", "tonalRamp": ["#080d06", "#21261d", "#3c4238", "#5a6055", "#798075", "#9aa195", "#c0c7bb", "#eaf1e5"] },
+      "line-2-light": { "role": "neutral", "displayName": "Pressboard Line Strong", "canonical": "#aab3a5", "theme": "light", "pairsWith": "line-2", "tonalRamp": ["#070d05", "#20261c", "#3b4237", "#596154", "#788073", "#99a294", "#bec7b9", "#e8f2e3"] },
+      "ink-light": { "role": "neutral", "displayName": "Indigo Ink", "canonical": "#1b1f2c", "theme": "light", "pairsWith": "ink", "tonalRamp": ["#070a16", "#1f2331", "#3b3f4e", "#585d6d", "#777d8d", "#989eaf", "#bec4d5", "#e8eeff"] },
+      "ink-2-light": { "role": "neutral", "displayName": "Indigo Ink 2", "canonical": "#434a59", "theme": "light", "pairsWith": "ink-2", "tonalRamp": ["#060b16", "#1e2431", "#39404e", "#565e6d", "#767d8e", "#969fb0", "#bcc4d6", "#e6efff"] },
+      "ink-3-light": { "role": "neutral", "displayName": "Indigo Ink 3", "canonical": "#5a6170", "theme": "light", "pairsWith": "ink-3", "tonalRamp": ["#060b16", "#1e2431", "#39404e", "#575e6d", "#767d8d", "#979eaf", "#bcc4d5", "#e6efff"] },
+      "hole-light": { "role": "neutral", "displayName": "Pressboard Hole", "canonical": "#bcc4b6", "theme": "light", "pairsWith": "hole", "tonalRamp": ["#080d05", "#20261c", "#3c4237", "#596054", "#798073", "#9aa194", "#bfc7b9", "#e9f2e3"] },
+      "hole-rim-light": { "role": "neutral", "displayName": "Pressboard Hole Rim", "canonical": "#a3ac9d", "theme": "light", "pairsWith": "hole-rim", "tonalRamp": ["#070d04", "#20271b", "#3b4336", "#596153", "#788072", "#99a293", "#bec8b8", "#e9f2e2"] },
+      "indigo-light": { "role": "primary", "displayName": "Indigo Thread (light)", "canonical": "oklch(49.0% 0.186 270.9)", "theme": "light", "pairsWith": "indigo", "note": "Also serves as indigo-strong in light.", "tonalRamp": ["#040628", "#12195a", "#253091", "#3a4dc4", "#5971e3", "#8199ef", "#b0c2fa", "#e7eeff"] },
+      "indigo-tint-light": { "role": "primary", "displayName": "Indigo Tint (light)", "canonical": "rgb(61 80 200 / 0.12)", "theme": "light", "pairsWith": "indigo-tint", "tonalRamp": ["#040628", "#12195a", "#253091", "#3a4dc4", "#5971e3", "#8199ef", "#b0c2fa", "#e7eeff"] },
+      "madder-light": { "role": "secondary", "displayName": "Madder Red (light)", "canonical": "oklch(52.4% 0.156 32.1)", "theme": "light", "pairsWith": "madder", "note": "Also serves as madder-strong in light.", "tonalRamp": ["#210000", "#4d0000", "#7e0000", "#a32f1b", "#c9523d", "#e37e6a", "#f4b1a3", "#ffe8e2"] },
+      "madder-tint-light": { "role": "secondary", "displayName": "Madder Tint (light)", "canonical": "rgb(178 61 41 / 0.1)", "theme": "light", "pairsWith": "madder-tint", "tonalRamp": ["#210000", "#4d0000", "#7e0000", "#a32f1b", "#c9523d", "#e37e6a", "#f4b1a3", "#ffe8e2"] },
+      "weld-light": { "role": "tertiary", "displayName": "Weld Yellow (light)", "canonical": "oklch(60.7% 0.124 80.8)", "theme": "light", "pairsWith": "weld", "tonalRamp": ["#190500", "#3f1800", "#603500", "#815300", "#a37400", "#c69536", "#e0bf87", "#f9edd8"] },
+      "weld-tint-light": { "role": "tertiary", "displayName": "Weld Tint (light)", "canonical": "rgb(196 145 20 / 0.16)", "theme": "light", "pairsWith": "weld-tint", "tonalRamp": ["#190500", "#3f1800", "#603500", "#815300", "#a37400", "#c69536", "#e0bf87", "#f9edd8"] },
+      "woad-light": { "role": "tertiary", "displayName": "Woad Green (light)", "canonical": "oklch(52.4% 0.089 164.1)", "theme": "light", "pairsWith": "woad", "tonalRamp": ["#001304", "#003018", "#004e33", "#1e6d50", "#448e6f", "#66b090", "#91d5b6", "#ddf5e9"] },
+      "thread-mouse-light": { "role": "category", "displayName": "Mouse Thread (light)", "canonical": "#4c5fd6", "theme": "light", "pairsWith": "thread-mouse", "tonalRamp": ["#040528", "#14195a", "#273091", "#3e4dc2", "#5b71e3", "#8298ef", "#b1c2fa", "#e7eeff"] },
+      "thread-motion-light": { "role": "category", "displayName": "Motion Thread (light)", "canonical": "#2f87a0", "theme": "light", "pairsWith": "thread-motion", "tonalRamp": ["#000f1f", "#002c42", "#004960", "#006981", "#3289a2", "#57abc5", "#86d1e9", "#daf4fd"] },
+      "thread-keys-light": { "role": "category", "displayName": "Keys Thread (light)", "canonical": "#a8743f", "theme": "light", "pairsWith": "thread-keys", "tonalRamp": ["#1d0200", "#411500", "#613200", "#825118", "#a4713c", "#c8925d", "#eaba8c", "#fdebda"] },
+      "thread-time-light": { "role": "category", "displayName": "Time Thread (light)", "canonical": "#7a7a72", "theme": "light", "pairsWith": "thread-time", "tonalRamp": ["#0c0c06", "#25241e", "#404039", "#5e5e56", "#7e7e76", "#9f9f97", "#c5c5bc", "#efefe6"] },
+      "thread-loop-light": { "role": "category", "displayName": "Loop Thread (light)", "canonical": "#1b1f2c", "theme": "light", "pairsWith": "thread-loop", "tonalRamp": ["#070a16", "#1f2331", "#3b3f4e", "#585d6d", "#777d8d", "#989eaf", "#bec4d5", "#e8eeff"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The welcome screen's product name only." },
+      "headline": { "displayName": "Headline", "purpose": "The editable macro name in the header." },
+      "title": { "displayName": "Title", "purpose": "Sheet titles." },
+      "body": { "displayName": "Body / Chain", "purpose": "Every step sentence and base UI text. The whole chain is set at this one size (26px line in the chain)." },
+      "value": { "displayName": "Value", "purpose": "Editable tokens in sentences, button labels, library macro names." },
+      "small": { "displayName": "Small", "purpose": "Step notes, expanded secondary values, run estimate, status bar." },
+      "label": { "displayName": "Label", "purpose": "Stamped step numbers, view switch, Add a step, small buttons." },
+      "caption": { "displayName": "Caption", "purpose": "Library meta lines, script reference descriptions, menu group names." },
+      "count": { "displayName": "Count", "purpose": "The loop count badge on the lacing cord." },
+      "keycap": { "displayName": "Keycap", "purpose": "Every key shown anywhere; 11px in the small size." },
+      "code": { "displayName": "Script Mono", "purpose": "Script editor, gutter, script reference and example script lines only." },
+      "hud-numeral": { "displayName": "HUD Numeral", "purpose": "The run bar's countdown; the HUD clock uses 600 15px display." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(3 4 10 / 0.35)", "light": "0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(40 48 36 / 0.12)", "purpose": "Hairline lift on resting step cards, starter cards and the active view-switch segment." },
+      { "name": "pop", "value": "0 12px 32px rgb(3 4 10 / 0.55), 0 2px 6px rgb(3 4 10 / 0.4)", "light": "0 12px 32px rgb(40 48 36 / 0.22), 0 2px 6px rgb(40 48 36 / 0.16)", "purpose": "Floating surfaces only: menus, sheets, toasts, the selection bar." },
+      { "name": "punched-hole", "value": "inset 0 1.5px 2px rgb(0 0 0 / 0.55), 0 0 0 1px var(--hole-rim)", "purpose": "A punched position in the step card's hole column." },
+      { "name": "shuttle-halo", "value": "0 0 0 3px var(--weld-tint)", "purpose": "Halo around the running shuttle; 4px around status lamps in the HUD." },
+      { "name": "focus-ring-field", "value": "0 0 0 3px var(--indigo-tint)", "purpose": "Field focus ring, paired with an indigo border." },
+      { "name": "running-outline", "value": "outline: 3px double var(--weld); outline-offset: 2px", "purpose": "The doubled edge of the running card (offset -5px on the HUD pill)." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Exponential ease-out for every state transition and travel." },
+      { "name": "fast", "value": "160ms", "purpose": "Hover, focus, fills, borders, menus popping in, tool clusters fading." },
+      { "name": "slow", "value": "220ms", "purpose": "Shuttle travel, lacing and count lighting, ribbon weaving, sheets rising." },
+      { "name": "reorder", "value": "180ms flip", "purpose": "Cards sliding into place after a move; toasts fly 8px over 180ms." },
+      { "name": "record-blink", "value": "1.2s steps(2, start) infinite", "purpose": "The recording lamp only." },
+      { "name": "reduced-motion", "value": "fast and slow set to 0ms; all animation and transition durations 0ms", "purpose": "States still appear; nothing travels." }
+    ],
+    "breakpoints": [
+      { "name": "status-legend", "value": "980px", "purpose": "Below this the status bar hides its hotkey legend." },
+      { "name": "starters", "value": "1000px", "purpose": "Below this welcome and empty-chain example cards stack to one column." },
+      { "name": "script-reference", "value": "1080px", "purpose": "Below this the script reference column is hidden." },
+      { "name": "hud-window", "value": "380x76", "purpose": "Fixed always-on-top run bar window; pill inset 6px." }
+    ],
+    "layout": {
+      "railWidth": "272px",
+      "statusBarHeight": "36px",
+      "columnInset": "0 28px 0 34px",
+      "chainGap": "6px",
+      "stepGrid": "26px 26px minmax(0, 1fr) 156px",
+      "loopIndent": "22px margin + 34px lacing space",
+      "proofSize": "64x36"
+    }
+  },
+  "components": [
+    {
+      "name": "Run Button (Primary)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action per view, filled indigo, carrying its global hotkey as a keycap.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg> Run <span class=\"ds-btn-kbd\">F6</span></button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line-2, #3a4159); background: var(--card, #1d2131); color: var(--ink, #ebe7db); font: 600 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 160ms cubic-bezier(0.16,1,0.3,1), border-color 160ms cubic-bezier(0.16,1,0.3,1), transform 160ms cubic-bezier(0.16,1,0.3,1); } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--indigo, #7d8df4); outline-offset: 2px; } .ds-btn-primary { background: var(--indigo-strong, #5568e0); border-color: var(--indigo-strong, #5568e0); color: #fff; } .ds-btn-primary:hover { background: color-mix(in oklab, var(--indigo-strong, #5568e0) 88%, white); border-color: transparent; } .ds-btn-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75em; height: 18px; padding: 0 5px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 4px; font: 600 11px/1 'Segoe UI Variable Text', 'Segoe UI', sans-serif; opacity: 0.85; }"
+    },
+    {
+      "name": "Record Button (Secondary)",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Pressboard button with a madder dot; the secondary action beside Run.",
+      "html": "<button class=\"ds-btn2\"><span class=\"ds-btn2-dot\"></span> Record <span class=\"ds-btn2-kbd\">F9</span></button>",
+      "css": ".ds-btn2 { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line-2, #3a4159); background: var(--card, #1d2131); color: var(--ink, #ebe7db); font: 600 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 160ms cubic-bezier(0.16,1,0.3,1), border-color 160ms cubic-bezier(0.16,1,0.3,1), transform 160ms cubic-bezier(0.16,1,0.3,1); } .ds-btn2:hover { background: var(--card-hover, #22273a); border-color: var(--ink-3, #8a90a6); } .ds-btn2:active { transform: translateY(1px); } .ds-btn2:focus-visible { outline: 2px solid var(--indigo, #7d8df4); outline-offset: 2px; } .ds-btn2-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--madder, #e0634d); } .ds-btn2-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75em; height: 18px; padding: 0 5px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 4px; font: 600 11px/1 'Segoe UI Variable Text', 'Segoe UI', sans-serif; opacity: 0.85; }"
+    },
+    {
+      "name": "Stop Button (Danger)",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Madder fill for stop, stop recording and destructive confirms; always shows its hotkey while running.",
+      "html": "<button class=\"ds-btn-danger\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/></svg> Stop <span class=\"ds-btn-danger-kbd\">F6</span></button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--madder-strong, #c2412c); background: var(--madder-strong, #c2412c); color: #fff; font: 600 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 160ms cubic-bezier(0.16,1,0.3,1), transform 160ms cubic-bezier(0.16,1,0.3,1); } .ds-btn-danger:hover { background: color-mix(in oklab, var(--madder-strong, #c2412c) 88%, white); } .ds-btn-danger:active { transform: translateY(1px); } .ds-btn-danger:focus-visible { outline: 2px solid var(--indigo, #7d8df4); outline-offset: 2px; } .ds-btn-danger-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75em; height: 18px; padding: 0 5px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 4px; font: 600 11px/1 'Segoe UI Variable Text', 'Segoe UI', sans-serif; opacity: 0.85; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Deep-cloth well with an indigo border and tint ring on focus.",
+      "html": "<label class=\"ds-field\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input placeholder=\"Search macros\" /></label>",
+      "css": ".ds-field { display: flex; align-items: center; gap: 8px; width: 248px; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--ground-2, #0e1019); border: 1px solid var(--line-2, #3a4159); color: var(--ink-3, #8a90a6); transition: border-color 160ms cubic-bezier(0.16,1,0.3,1), box-shadow 160ms cubic-bezier(0.16,1,0.3,1); } .ds-field:hover { border-color: var(--ink-3, #8a90a6); } .ds-field:focus-within { border-color: var(--indigo, #7d8df4); box-shadow: 0 0 0 3px var(--indigo-tint, rgb(111 128 242 / 0.16)); } .ds-field input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--ink, #ebe7db); font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; } .ds-field input::placeholder { color: var(--ink-3, #8a90a6); }"
+    },
+    {
+      "name": "Inline Value Tokens",
+      "kind": "chip",
+      "refersTo": "value-token",
+      "description": "A step sentence with its editable values as underlined words; the dashed one is an unset point.",
+      "html": "<span class=\"ds-sentence\"><span class=\"ds-tok\" tabindex=\"0\">Left</span> click <span class=\"ds-tok\" tabindex=\"0\">15</span>× every <span class=\"ds-tok\" tabindex=\"0\">50 ms</span> at <span class=\"ds-tok ds-tok-here\" tabindex=\"0\">where the mouse is</span> <span class=\"ds-tok-quiet\">or forever</span></span>",
+      "css": ".ds-sentence { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; line-height: 26px; color: var(--ink, #ebe7db); font: 400 14px/26px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-tok { font-weight: 600; border-bottom: 1.5px solid var(--indigo, #7d8df4); border-radius: 3px 3px 0 0; padding: 0 2px; cursor: text; transition: background 160ms cubic-bezier(0.16,1,0.3,1); } .ds-tok:hover { background: var(--indigo-tint, rgb(111 128 242 / 0.16)); } .ds-tok:focus-visible { outline: none; background: var(--indigo-tint, rgb(111 128 242 / 0.16)); border-bottom-width: 2px; } .ds-tok-here { border-bottom-style: dashed; } .ds-tok-quiet { color: var(--ink-3, #8a90a6); font-size: 13px; text-decoration: underline; text-decoration-color: var(--line-2, #3a4159); text-underline-offset: 3px; cursor: pointer; } .ds-tok-quiet:hover { color: var(--ink, #ebe7db); }"
+    },
+    {
+      "name": "Keycaps",
+      "kind": "chip",
+      "refersTo": "keycap",
+      "description": "How every key is shown: a cap with a heavier bottom edge; combos join with a plus.",
+      "html": "<span class=\"ds-caps\"><span class=\"ds-kbd\">Ctrl</span><span class=\"ds-plus\">+</span><span class=\"ds-kbd\">S</span></span>",
+      "css": ".ds-caps { display: inline-flex; align-items: center; gap: 3px; } .ds-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75em; height: 20px; padding: 0 5px; border: 1px solid var(--line-2, #3a4159); border-bottom-width: 2px; border-radius: 4px; background: var(--card, #1d2131); color: var(--ink, #ebe7db); font: 600 12px/1 'Segoe UI Variable Text', 'Segoe UI', sans-serif; white-space: nowrap; } .ds-plus { color: var(--ink-3, #8a90a6); font-size: 12px; }"
+    },
+    {
+      "name": "Step Card",
+      "kind": "card",
+      "refersTo": "step-card",
+      "description": "Signature: a pressboard card with a three-hole punch column, stamped number, sentence and proof. Hover to see the hover tone; the second card shows the running state.",
+      "html": "<div class=\"ds-chain\"><div class=\"ds-step\" tabindex=\"0\"><span class=\"ds-holes\"><i class=\"p\"></i><i></i><i></i></span><span class=\"ds-num\">01</span><span class=\"ds-body\"><b class=\"ds-v\">Left</b> click <b class=\"ds-v\">15</b>× every <b class=\"ds-v\">50 ms</b> at <b class=\"ds-v\">1204</b>, <b class=\"ds-v\">640</b></span><svg class=\"ds-proof\" viewBox=\"0 0 64 36\" width=\"64\" height=\"36\"><rect x=\"0.5\" y=\"0.5\" width=\"63\" height=\"35\" rx=\"3\" class=\"scr\"/><circle cx=\"52\" cy=\"25\" r=\"5\" class=\"ring\"/><circle cx=\"52\" cy=\"25\" r=\"2\" class=\"dot\"/></svg></div><div class=\"ds-step ds-step-running\" tabindex=\"0\"><span class=\"ds-holes\"><i></i><i></i><i class=\"p\"></i></span><span class=\"ds-num\">02</span><span class=\"ds-body\">Wait <b class=\"ds-v\">15 s</b></span><span class=\"ds-shuttle\"></span></div><div class=\"ds-step ds-step-off\" tabindex=\"0\"><span class=\"ds-holes\"><i></i><i class=\"p\"></i><i></i></span><span class=\"ds-num\">03</span><span class=\"ds-body\"><s>Type <b class=\"ds-v\">gg</b> one key every <b class=\"ds-v\">40 ms</b></s></span></div></div>",
+      "css": ".ds-chain { display: grid; gap: 6px; width: 560px; font: 400 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--ink, #ebe7db); } .ds-step { position: relative; display: grid; grid-template-columns: 26px 26px minmax(0,1fr) auto; align-items: center; column-gap: 10px; min-height: 52px; padding: 6px 12px 6px 8px; border-radius: 6px; background: var(--card, #1d2131); border: 1px solid var(--line, #2a3045); box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(3 4 10 / 0.35); outline: 3px double transparent; outline-offset: 2px; transition: background 160ms cubic-bezier(0.16,1,0.3,1), border-color 160ms cubic-bezier(0.16,1,0.3,1), outline-color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-step:hover { background: var(--card-hover, #22273a); } .ds-step:focus-visible { background: var(--card-sel, #242a44); border-color: var(--indigo, #7d8df4); } .ds-step-running { outline-color: var(--weld, #e9b949); } .ds-step-off { background: transparent; border-style: dashed; box-shadow: none; } .ds-step-off s { text-decoration-color: var(--ink-3, #8a90a6); opacity: 0.6; } .ds-holes { display: grid; gap: 5px; justify-items: center; } .ds-holes i { display: block; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--hole-rim, #343b52); } .ds-holes i.p { background: var(--hole, #0a0c13); box-shadow: inset 0 1.5px 2px rgb(0 0 0 / 0.55), 0 0 0 1px var(--hole-rim, #343b52); } .ds-num { color: var(--ink-3, #8a90a6); font-weight: 600; font-size: 13px; } .ds-body { line-height: 26px; } .ds-v { font-weight: 600; border-bottom: 1.5px solid var(--indigo, #7d8df4); padding: 0 2px; } .ds-proof .scr { fill: var(--ground-2, #0e1019); stroke: var(--line, #2a3045); } .ds-proof .ring { fill: none; stroke: var(--indigo, #7d8df4); stroke-width: 1.5; } .ds-proof .dot { fill: var(--ink, #ebe7db); } .ds-shuttle { position: absolute; left: 3px; top: 6px; bottom: 6px; width: 4px; border-radius: 2px; background: var(--weld, #e9b949); box-shadow: 0 0 0 3px var(--weld-tint, rgb(233 185 73 / 0.14)); }"
+    },
+    {
+      "name": "Lacing Loop",
+      "kind": "custom",
+      "refersTo": "loop-count",
+      "description": "Signature: a cord from the loop card around its body, carrying the count; it lights weld while the loop runs (hover to preview).",
+      "html": "<div class=\"ds-loop\"><span class=\"ds-cord\"></span><span class=\"ds-count\">2<small>/3</small></span><div class=\"ds-loop-body\"><div class=\"ds-loop-card\">Drag with the <b>left</b> button</div><div class=\"ds-loop-card\">Press <b>Ctrl+S</b></div></div></div>",
+      "css": ".ds-loop { position: relative; width: 420px; margin-left: 22px; padding: 2px 0 2px 34px; font: 400 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; color: var(--ink, #ebe7db); font-variant-numeric: tabular-nums; } .ds-cord { position: absolute; left: 0; top: -10px; bottom: 14px; width: 22px; border: 2px solid var(--line-2, #3a4159); border-right: 0; border-radius: 14px 0 0 14px; transition: border-color 220ms cubic-bezier(0.16,1,0.3,1); } .ds-count { position: absolute; left: -13px; top: 50%; translate: 0 -50%; min-width: 28px; padding: 1px 6px; border-radius: 999px; background: var(--ground, #12141f); border: 1.5px solid var(--line-2, #3a4159); color: var(--ink-2, #b1b5c4); font-weight: 700; font-size: 12px; text-align: center; transition: border-color 220ms cubic-bezier(0.16,1,0.3,1), color 220ms cubic-bezier(0.16,1,0.3,1); } .ds-count small { font-size: 11px; font-weight: 600; color: var(--ink-3, #8a90a6); } .ds-loop:hover .ds-cord { border-color: var(--weld, #e9b949); } .ds-loop:hover .ds-count { border-color: var(--weld, #e9b949); color: var(--weld, #e9b949); } .ds-loop-body { display: grid; gap: 6px; } .ds-loop-card { min-height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 12px; border-radius: 6px; background: var(--card, #1d2131); border: 1px solid var(--line, #2a3045); } .ds-loop-card b { font-weight: 600; border-bottom: 1.5px solid var(--indigo, #7d8df4); padding: 0 2px; }"
+    },
+    {
+      "name": "Run Ribbon",
+      "kind": "custom",
+      "refersTo": "ribbon",
+      "description": "One woven thread per step in its category colour, width by duration; during a run the weld shuttle marks the current step.",
+      "html": "<div class=\"ds-ribbon\"><span class=\"t mouse w\" style=\"flex-grow:2.2\"></span><span class=\"t time w\" style=\"flex-grow:3.3\"></span><span class=\"t mouse w\" style=\"flex-grow:2.2\"></span><span class=\"t loop w\" style=\"flex-grow:0.5\"></span><span class=\"t motion w n\" style=\"flex-grow:2.3\"></span><span class=\"t keys n\" style=\"flex-grow:1\"></span><span class=\"t keys n off\" style=\"flex-grow:1.3\"></span><span class=\"t time\" style=\"flex-grow:2.9\"></span><span class=\"ds-ribbon-shuttle\" style=\"left:52%\"></span></div>",
+      "css": ".ds-ribbon { position: relative; display: flex; gap: 2px; width: 520px; height: 20px; padding: 3px 4px; border-radius: 4px; background: var(--ground-2, #0e1019); box-shadow: inset 0 0 0 1px var(--line, #2a3045); overflow: hidden; box-sizing: border-box; } .ds-ribbon .t { flex: 1 1 0; min-width: 3px; border-radius: 1.5px; opacity: 0.25; transition: opacity 220ms cubic-bezier(0.16,1,0.3,1); } .ds-ribbon .t.w { opacity: 1; } .ds-ribbon .t.n { margin-block: 2px; } .ds-ribbon .t.off { opacity: 0.1; } .ds-ribbon .mouse { background: var(--thread-mouse, #8d9bf3); } .ds-ribbon .motion { background: var(--thread-motion, #6fb4c8); } .ds-ribbon .keys { background: var(--thread-keys, #d2a879); } .ds-ribbon .time { background: var(--thread-time, #8a8a85); } .ds-ribbon .loop { background: var(--thread-loop, #ebe7db); } .ds-ribbon-shuttle { position: absolute; top: 0; bottom: 0; width: 5px; translate: -50% 0; border-radius: 3px; background: var(--weld, #e9b949); box-shadow: 0 0 0 2px var(--ground-2, #0e1019); transition: left 220ms cubic-bezier(0.16,1,0.3,1); }"
+    },
+    {
+      "name": "Library Row",
+      "kind": "nav",
+      "refersTo": "library-row-active",
+      "description": "Macro list row: name, hand-circled armed hotkey, meta line and mini punch strip; the active row takes the selected card tone.",
+      "html": "<nav class=\"ds-lib\"><button class=\"ds-row ds-row-active\"><span class=\"nm\">Farm loop</span><span class=\"ds-circled\">F8</span><span class=\"mt\"><span class=\"live\"><i></i>running</span></span><span class=\"strip\"><i class=\"mouse\"></i><i class=\"time\"></i><i class=\"mouse\"></i><i class=\"loop\"></i><i class=\"motion\"></i><i class=\"keys\"></i><i class=\"keys\"></i><i class=\"time\"></i></span></button><button class=\"ds-row\"><span class=\"nm\">Inventory sort</span><span></span><span class=\"mt\">4 steps · runs once</span><span class=\"strip\"><i class=\"mouse\"></i><i class=\"motion\"></i><i class=\"mouse\"></i><i class=\"time\"></i></span></button></nav>",
+      "css": ".ds-lib { display: grid; gap: 1px; width: 248px; padding: 8px; background: var(--rail, #161927); font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; } .ds-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px; width: 100%; padding: 8px 10px 9px; text-align: left; border: 0; border-radius: 6px; background: transparent; color: var(--ink, #ebe7db); cursor: pointer; transition: background 160ms cubic-bezier(0.16,1,0.3,1); } .ds-row:hover { background: var(--card, #1d2131); } .ds-row:focus-visible { outline: 2px solid var(--indigo, #7d8df4); outline-offset: 2px; } .ds-row-active, .ds-row-active:hover { background: var(--card-sel, #242a44); box-shadow: inset 0 0 0 1px var(--line-2, #3a4159); } .ds-row .nm { font-weight: 600; } .ds-circled { justify-self: end; align-self: center; padding: 0 6px; font-size: 11px; font-weight: 700; border: 1.5px solid var(--ink-2, #b1b5c4); border-radius: 52% 46% 50% 44% / 58% 50% 54% 46%; rotate: -4deg; } .ds-row .mt { grid-column: 1 / 3; color: var(--ink-3, #8a90a6); font-size: 12px; } .ds-row .live { display: inline-flex; align-items: center; gap: 6px; color: var(--weld, #e9b949); font-weight: 600; } .ds-row .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--weld, #e9b949); } .ds-row .strip { grid-column: 1 / 3; display: flex; gap: 3px; height: 5px; } .ds-row .strip i { width: 5px; height: 5px; border-radius: 50%; opacity: 0.85; } .ds-row .strip .mouse { background: var(--thread-mouse, #8d9bf3); } .ds-row .strip .motion { background: var(--thread-motion, #6fb4c8); } .ds-row .strip .keys { background: var(--thread-keys, #d2a879); } .ds-row .strip .time { background: var(--thread-time, #8a8a85); } .ds-row .strip .loop { background: var(--thread-loop, #ebe7db); }"
+    },
+    {
+      "name": "HUD Run Bar",
+      "kind": "custom",
+      "refersTo": "hud-pill",
+      "description": "Always-on-top, click-through run bar: weld lamp, macro and step in words, clock, and the stop key; its edge doubles in weld while running.",
+      "html": "<div class=\"ds-hud\"><i class=\"ds-hud-lamp\"></i><span class=\"ds-hud-lines\"><strong>Farm loop <span class=\"dim\">· pass 2/3</span></strong><span>Wait 15 s</span></span><span class=\"ds-hud-side\"><span class=\"clock\">0:04</span><span class=\"stop\"><span class=\"ds-hud-kbd\">F6</span> stops</span></span></div>",
+      "css": ".ds-hud { position: relative; display: flex; align-items: center; gap: 12px; width: 368px; height: 64px; padding: 0 14px 0 16px; box-sizing: border-box; border-radius: 16px; background: rgb(22 25 39 / 0.96); border: 1px solid var(--line-2, #3a4159); box-shadow: 0 6px 18px rgb(3 4 10 / 0.5); outline: 3px double var(--weld, #e9b949); outline-offset: -5px; color: var(--ink, #ebe7db); font: 14px/1.3 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-hud-lamp { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--weld, #e9b949); box-shadow: 0 0 0 4px var(--weld-tint, rgb(233 185 73 / 0.14)); } .ds-hud-lines { display: grid; flex: 1; min-width: 0; } .ds-hud-lines strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-hud-lines .dim { color: var(--ink-3, #8a90a6); font-weight: 400; } .ds-hud-lines > span { color: var(--ink-2, #b1b5c4); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-hud-side { display: grid; justify-items: end; gap: 2px; } .ds-hud-side .clock { font: 600 15px/1 'Segoe UI Variable Display', 'Segoe UI', sans-serif; } .ds-hud-side .stop { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-3, #8a90a6); font-size: 12px; } .ds-hud-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 18px; padding: 0 5px; border: 1px solid var(--line-2, #3a4159); border-bottom-width: 2px; border-radius: 4px; background: var(--card, #1d2131); color: var(--ink, #ebe7db); font: 600 11px/1 'Segoe UI Variable Text', 'Segoe UI', sans-serif; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Jacquard Chain",
+    "overview": "A macro is a chain of punched cards. Each step is a pressboard card with three punch positions down its left edge, a stamped two-digit number, and a sentence whose values are underlined so you can change them in place. A loop is a cord laced from its card around the cards it repeats, carrying the count. During a run a weld-yellow shuttle rides the punched edge to the active card, the card's edge doubles, the loop's lacing lights and its counter ticks, and the ribbon above the chain weaves forward. The whole system is built so that a person reads what a macro will do before pressing Run, and can see at a glance what it is doing while it runs behind a game.\n\nDark is indigo-dyed cloth; light is grey-green pressboard, never cream. Surfaces are flat, tonal and dense: a 272px library rail, a 36px status bar, and cards packed 6px apart. Colour is rationed by job, not decoration. Indigo thread selects and acts, madder red records, stops and deletes, weld yellow means \"running now\", woad green means done and ready. Everything else is cloth, card and bone ink.\n\nType is one Windows-native family set at one working size. The chain does not get bigger or smaller to show importance; it ranks by weight (400 words, 600 values, 700 counts) and by its stamped numbers. Numerals are tabular everywhere so counters, clocks and coordinates do not jitter while they tick.",
+    "keyCharacteristics": [
+      "Steps are sentences on cards; every editable value is an underlined word.",
+      "A three-hole punch column encodes each step's kind and doubles as the drag handle.",
+      "Loops are drawn as a lacing cord with a count badge, not as indentation alone.",
+      "State reads by form as well as hue: running doubles the edge, skipped strikes through and dashes the edge.",
+      "One family, one chain size, weight ranking, tabular numerals, keycaps for every key.",
+      "Flat tonal layering; shadows only on floating surfaces.",
+      "Motion is a 160 to 220ms exponential ease-out; reduced motion keeps every state without travel."
+    ],
+    "rules": [
+      { "name": "The Dye Jobs Rule", "body": "Each dye has one job. Indigo selects and acts, madder records, stops and deletes, weld means running now, woad means done. A new surface picks its colour by the job it is doing, never for decoration.", "section": "colors" },
+      { "name": "The Weld Is Live Rule", "body": "If weld yellow is on screen, something is running. A static weld element anywhere teaches the user to ignore the one signal that must never be ignored.", "section": "colors" },
+      { "name": "The Threads Are Kinds Rule", "body": "Thread colours identify a step's category and nothing else. They never show selection, state or success.", "section": "colors" },
+      { "name": "The One Size Chain Rule", "body": "Step sentences are all body size. Importance inside the chain is shown by weight (values at 600), by the stamped number and by keycaps, never by making a step's text larger.", "section": "typography" },
+      { "name": "The Tabular Rule", "body": "Numerals are tabular everywhere (set globally on body), so counters, clocks, coordinates and cycle counts hold their width while they change.", "section": "typography" },
+      { "name": "The Mono Is Script Rule", "body": "Cascadia Mono appears only where the user is reading or writing script text. Sentences, values and keys in the chain stay in the sans family.", "section": "typography" },
+      { "name": "The Flat Chain Rule", "body": "Nothing in the chain is lifted above its neighbours. A card shows hover, selection and running by tone, border and outline, never by a bigger shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** write every step as a sentence and make every value an underlined token (600 weight, 1.5px indigo underline) that edits in place.",
+      "**Do** give every step card the three-hole punch column, with the pattern set by its category.",
+      "**Do** pick colour by job: indigo to select and act, madder to record, stop and delete, weld only while something runs, woad for done and ready.",
+      "**Do** show state by form as well as hue: a 3px double outline for running, a dashed edge and strike-through for skipped.",
+      "**Do** show every key as a keycap, and put the stop key on screen whenever something is running.",
+      "**Do** keep the chain at one type size and rank with weight (400, 600, 700); keep numerals tabular.",
+      "**Do** keep surfaces flat and tonal; use the pop shadow only for menus, sheets, toasts and the selection bar.",
+      "**Do** animate with the 160ms or 220ms exponential ease-out (cubic-bezier(0.16, 1, 0.3, 1)) and let reduced motion zero every duration.",
+      "**Do** restyle both themes together: every dark token has a light pressboard counterpart."
+    ],
+    "donts": [
+      "**Don't** use weld yellow for anything that is not running now: not for highlights, warnings, badges or brand.",
+      "**Don't** use thread colours for state, selection or emphasis; they name step kinds only.",
+      "**Don't** enlarge or shrink a step's text to show importance; use weight, the stamped number or a keycap.",
+      "**Don't** set sentences, values or keys in Cascadia Mono; mono is for script text.",
+      "**Don't** add shadows to step cards or lift a step card on hover; tone and border carry those states.",
+      "**Don't** turn the light theme cream or warm white; it is grey-green pressboard.",
+      "**Don't** add a properties pane or form for a step's values; values live in the sentence, and the selected card expands to show its secondary values.",
+      "**Don't** make stop depend on clicking: a run's stop control always carries its global hotkey."
+    ]
+  }
+}

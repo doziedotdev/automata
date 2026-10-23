@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Combo Notation</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{background:#0e0f12;color:#ecedee;font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:248px 1fr 300px;grid-template-rows:56px 1fr}
+.top{grid-column:1/4;display:flex;align-items:center;gap:14px;padding:0 20px;border-bottom:1px solid #24272e;background:#131418}
+.top b{font-size:16px;margin-right:auto}
+.btn{height:34px;padding:0 14px;border-radius:4px;display:inline-flex;align-items:center;gap:8px;font-weight:700;border:1px solid #33363f;background:#1a1c21}
+.btn.go{background:#30a46c;border-color:#30a46c;color:#0e0f12}.btn.rec{color:#e5484d}
+.side{border-right:1px solid #24272e;padding:14px}
+.m{padding:10px;border-radius:4px;margin-bottom:4px;display:flex;justify-content:space-between}.m.on{background:#1d1f25}
+.m small{color:#8b8f99}
+.log{padding:20px 28px;display:grid;gap:4px;align-content:start;background:linear-gradient(#0e0f12,#0e0f12) padding-box,repeating-linear-gradient(0deg,#16181d 0 1px,transparent 1px 44px)}
+.row{display:grid;grid-template-columns:44px 200px 1fr 90px;align-items:center;height:44px;padding:0 12px;border-radius:4px;background:#15171b}
+.row.cur{background:#1f2128;box-shadow:inset 3px 0 0 #f5c400}
+.f{font-variant-numeric:tabular-nums;color:#8b8f99;font-weight:700}
+.glyphs{display:flex;gap:5px}
+.g{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px;color:#0e0f12}
+.g.r{background:#e5484d}.g.y{background:#f5c400}.g.gr{background:#30a46c}.g.b{background:#3e63dd;color:#fff}.g.n{background:#2c2f37;color:#ecedee;border-radius:5px;width:auto;padding:0 7px}
+.t{font-weight:600}.fr{text-align:right;font-variant-numeric:tabular-nums;color:#f5c400;font-weight:700}
+.indent{margin-left:36px;border-left:2px dotted #3e63dd;padding-left:10px;display:grid;gap:4px}
+.panel{border-left:1px solid #24272e;padding:18px;background:#121317}
+.panel h3{font-size:13px;color:#8b8f99;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+.combo{font:700 20px/1.6 "Segoe UI",system-ui;word-spacing:4px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:22px;color:#8b8f99}.kv b{color:#ecedee;font-variant-numeric:tabular-nums}
+</style></head><body>
+<div class="top"><b>Automata</b><span class="btn rec">● Rec F9</span><span class="btn go">Run F6</span></div>
+<aside class="side">
+ <div class="m on"><span>Farm loop</span><small>F8</small></div><div class="m"><span>Inventory sort</span><small>14</small></div><div class="m"><span>Fill timesheet</span><small>9</small></div><div class="m"><span>AFK jump</span><small>F10</small></div>
+</aside>
+<section class="log">
+ <div class="row"><span class="f">1</span><span class="glyphs"><span class="g r">L</span><span class="g n">×15</span></span><span class="t">Click left 15 times at 1204, 640</span><span class="fr">3f</span></div>
+ <div class="row cur"><span class="f">2</span><span class="glyphs"><span class="g n">WAIT</span></span><span class="t">Wait 15 s</span><span class="fr">900f</span></div>
+ <div class="row"><span class="f">3</span><span class="glyphs"><span class="g r">L</span><span class="g n">×15</span></span><span class="t">Click left 15 times</span><span class="fr">3f</span></div>
+ <div class="row"><span class="f">4</span><span class="glyphs"><span class="g b">↻</span><span class="g n">×3</span></span><span class="t">Repeat 3 times</span><span class="fr">—</span></div>
+ <div class="indent">
+  <div class="row"><span class="f">5</span><span class="glyphs"><span class="g r">L</span><span class="g n">→</span></span><span class="t">Drag 420, 300 to 910, 312</span><span class="fr">24f</span></div>
+  <div class="row"><span class="f">6</span><span class="glyphs"><span class="g y">C</span><span class="g gr">S</span></span><span class="t">Ctrl + S</span><span class="fr">1f</span></div>
+ </div>
+ <div class="row"><span class="f">7</span><span class="glyphs"><span class="g n">WAIT</span></span><span class="t">Wait 2 s ± 300 ms</span><span class="fr">120f</span></div>
+</section>
+<aside class="panel"><h3>Combo string</h3><p class="combo">L×15 · 15s · L×15 · [ L→ · C+S ]×3 · 2s</p>
+<div class="kv"><span>Cycle</span><b>14</b><span>Elapsed</span><b>03:42</b><span>Inputs</span><b>1,260</b></div></aside>
+</body></html>

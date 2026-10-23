@@ -1,0 +1,82 @@
+# Automata
+
+Record, write and run mouse and keyboard macros on Windows. Every step is a card you can read and change; a loop is the lacing that ties cards together.
+
+```
+repeat forever {
+  click 15x every 50ms at 1204, 640
+  wait 15s ±2s
+  press ctrl+s
+  type "gg" every 40ms
+}
+```
+
+## What it does
+
+- **Steps you can read.** Click, double click, hold and release buttons, move (instantly, smoothly, or curved like a hand), drag, scroll, press keys and combos, hold keys, type text, wait (exact, ± random, or a range), and loops, nested as deep as you like.
+- **Record and get editable steps back.** Press **F9**, do the task, press **F9** again. The recording comes back as clicks, drags, key combos, typed text and waits, not an opaque blob. You choose whether to keep mouse movement, keep pauses, and merge typing into text, with a live preview.
+- **Write it as text.** The Script view (Ctrl+E) is the same macro in plain language; `click 15x wait 15 secs click 15x` is a valid program. Copy steps in the chain (Ctrl+C) to get text; paste text (Ctrl+V) to get steps.
+- **Game-grade input.** Keys are sent as hardware scan codes. Mouse movement is recorded as raw device motion when a game has captured the cursor, and replayed the same way.
+- **Always stoppable.** Global hotkeys work over fullscreen games: **F6** run/stop, **F7** pause, **F9** record, plus an optional hotkey per macro. Stopping releases anything the macro was holding down.
+- **A run bar that stays out of the way.** A small always-on-top bar shows the current step and the stop key. It never takes focus, and clicks pass through it.
+- **Safety rails.** A countdown before runs started from the window; a run stops itself rather than click Automata's own window or type into it; a warning when the target app runs as administrator (Windows blocks input to those).
+- **Shareable.** Export a macro to a `.automata.json` file; anyone with Automata can import it.
+
+## Keyboard
+
+| Where | Keys |
+|---|---|
+| Anywhere (global) | F6 run/stop · F7 pause · F9 record (changeable in Settings) |
+| App | Ctrl+Enter run · Ctrl+E chain/script · Ctrl+N new macro · Ctrl+F search · Ctrl+, settings · Ctrl+Z / Ctrl+Y undo/redo |
+| Chain | ↑↓ select (Shift extends) · Alt+↑↓ move · A add · Enter edit · Del delete · Ctrl+D duplicate · Ctrl+G loop the selection · Ctrl+Shift+G unloop · Ctrl+/ skip · Ctrl+C / Ctrl+X / Ctrl+V as text |
+| Fields | ↑↓ adjust (Shift ×10) · durations accept `250ms`, `1.5s`, `2m` |
+
+## Script reference
+
+```
+click [left|right|middle|x1|x2] [15x] [every 50ms] [at X, Y] [hold 20ms] [jitter 3px] [±10ms]
+right click · double click
+mousedown [button] [at X, Y] · mouseup [button]
+move to X, Y [over 300ms] [human|ease|linear]      move by DX, DY   (raw motion, for games)
+drag [button] from X, Y to X, Y [over 400ms]        drag by DX, DY
+scroll up|down|left|right [N] [at X, Y]
+press ctrl+s [3x] [every 100ms] [hold 50ms]         hold w for 2s
+keydown shift · keyup shift
+type "text" [every 30ms]
+wait 15s · wait 2s ±300ms · wait 1-3s
+repeat 3x { … } · repeat forever { … }
+skip <step>              keep a step but don't run it
+// note                  after a step, becomes its note
+```
+
+Statements end at a new line, a `;` or `,`, or where the next command starts. Durations need a unit (`ms`, `s`, `m`). A repeated click or press with no interval runs at 100 ms; write `every 0ms` for as fast as possible.
+
+## Notes
+
+- Input is injected with `SendInput`, the way Windows sends synthetic input. It is not hidden from games or anti-cheat; some games forbid macros.
+- Apps running as administrator only accept input from apps that also run as administrator.
+- Macros are stored as JSON in `%APPDATA%\com.automata.app\macros`.
+
+## Development
+
+Requirements: Rust (MSVC toolchain), the Visual Studio C++ Build Tools, Bun, and WebView2 (built into Windows 11).
+
+```bash
+bun install
+bun tauri dev        # run the app
+bun run dev          # UI only, in a browser, with a mock backend
+bun test src/lib     # script language and step-tree tests
+bun run check        # type check
+cd src-tauri && cargo test --lib                 # engine, recorder, keys, storage tests
+cd src-tauri && cargo test --lib -- --ignored    # live check: moves the real cursor briefly
+bun tauri build      # release exe and installer (src-tauri/target/release/bundle/nsis)
+```
+
+Layout:
+
+- `src-tauri/src/engine.rs` runs macros: deadline timing on a pausable clock, instant stop, held input released on exit.
+- `src-tauri/src/os.rs` is the input thread: global hotkeys, recording through low-level hooks plus Raw Input, and the point picker.
+- `src-tauri/src/coalesce.rs` turns a raw recording into readable steps.
+- `src-tauri/src/input.rs` sends input with `SendInput` (scan codes, absolute and relative mouse).
+- `src/lib/script.ts` is the text language (parser and printer, round-trip tested).
+- `src/lib/ui/` holds the editor: the chain of step cards, the Script view, the recording review and the run bar (`src/routes/hud`).

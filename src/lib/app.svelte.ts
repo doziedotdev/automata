@@ -38,6 +38,7 @@ const HISTORY_LIMIT = 200;
 /** Edits with the same key closer together than this merge into one undo step. */
 const MERGE_WINDOW_MS = 1200;
 const SAVE_DELAY_MS = 350;
+const SAVE_RETRY_MS = 3000;
 
 class AppState {
 	ready = $state(false);
@@ -68,6 +69,11 @@ class AppState {
 	#lastKey: string | null = null;
 	#lastTime = 0;
 	#saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+	#dirty = new Set<string>();
+	#writing = new Map<string, Promise<void>>();
+	#pendingDeletes = new Map<string, ReturnType<typeof setTimeout>>();
+	saveStatus = $state<'saved' | 'saving' | 'error'>('saved');
+	saveError = $state<string | null>(null);
 	#pickResolve: ((p: Point | null) => void) | null = null;
 	#toastId = 0;
 	historyVersion = $state(0);
@@ -100,7 +106,12 @@ class AppState {
 				this.#pickResolve = null;
 			}),
 			on('hotkeys', (h) => (this.hotkeys = h)),
-			on('notice', (n) => this.toast(n.message, n.kind))
+			on('notice', (n) => this.toast(n.message, n.kind)),
+			// The window is closing: put everything on disk, then let it go.
+			on('app:closing', async () => {
+				await this.flush().catch(() => {});
+				await api.quit();
+			})
 		]);
 		if (!inTauri) {
 			// Preview switches for design-review screenshots (browser only).
@@ -149,15 +160,18 @@ class AppState {
 		if (index < 0) return;
 		const [m] = this.macros.splice(index, 1);
 		if (this.selectedId === id) this.select(this.macros[Math.min(index, this.macros.length - 1)]?.id ?? null);
-		let undone = false;
+		this.#dirty.delete(id);
+		clearTimeout(this.#saveTimers.get(id));
 		const timer = setTimeout(() => {
-			if (!undone) void api.deleteMacro(id).catch((e) => this.toast(String(e), 'error'));
+			this.#pendingDeletes.delete(id);
+			void api.deleteMacro(id).catch((e) => this.toast(String(e), 'error'));
 		}, 6000);
+		this.#pendingDeletes.set(id, timer);
 		this.toast(`Deleted “${m.name}”`, 'info', {
 			label: 'Undo',
 			run: () => {
-				undone = true;
 				clearTimeout(timer);
+				this.#pendingDeletes.delete(id);
 				this.macros.splice(index, 0, m);
 				this.select(m.id);
 			}
@@ -258,15 +272,65 @@ class AppState {
 		this.#save(m.id);
 	}
 
+	// --- saving ---------------------------------------------------------------------------
+	//
+	// Edits save shortly after they stop. Every macro with unsaved changes is tracked, a
+	// failed save is retried and stays visible until it succeeds, and closing the app
+	// waits for everything to reach disk (see `flush`).
+
 	#save(id: string, now = false) {
+		this.#dirty.add(id);
+		this.#refreshSaveStatus();
 		clearTimeout(this.#saveTimers.get(id));
-		const go = () => {
-			this.#saveTimers.delete(id);
-			const m = this.macros.find((x) => x.id === id);
-			if (m) api.saveMacro($state.snapshot(m) as Macro).catch((e) => this.toast(`Could not save “${m.name}”: ${e}`, 'error'));
-		};
-		if (now) go();
-		else this.#saveTimers.set(id, setTimeout(go, SAVE_DELAY_MS));
+		if (now) void this.#write(id);
+		else this.#saveTimers.set(id, setTimeout(() => void this.#write(id), SAVE_DELAY_MS));
+	}
+
+	async #write(id: string): Promise<void> {
+		clearTimeout(this.#saveTimers.get(id));
+		this.#saveTimers.delete(id);
+		// One write per macro at a time, in order.
+		await this.#writing.get(id)?.catch(() => {});
+		if (!this.#dirty.has(id)) return;
+		const m = this.macros.find((x) => x.id === id);
+		this.#dirty.delete(id);
+		if (!m) return this.#refreshSaveStatus();
+		const write = api.saveMacro($state.snapshot(m) as Macro).then(
+			() => {
+				this.saveError = null;
+			},
+			(e) => {
+				this.#dirty.add(id);
+				this.saveError = `Could not save “${m.name}”: ${e}`;
+				setTimeout(() => this.#dirty.has(id) && void this.#write(id), SAVE_RETRY_MS);
+			}
+		);
+		this.#writing.set(id, write);
+		this.#refreshSaveStatus();
+		await write;
+		if (this.#writing.get(id) === write) this.#writing.delete(id);
+		this.#refreshSaveStatus();
+	}
+
+	#refreshSaveStatus() {
+		this.saveStatus = this.saveError ? 'error' : this.#dirty.size || this.#writing.size ? 'saving' : 'saved';
+	}
+
+	/** Save now whatever is pending, including deletes waiting out their undo. */
+	async flush() {
+		for (const [id, timer] of this.#pendingDeletes) {
+			clearTimeout(timer);
+			this.#pendingDeletes.delete(id);
+			await api.deleteMacro(id).catch(() => {});
+		}
+		await Promise.all([...this.#dirty].map((id) => this.#write(id)));
+		await Promise.all([...this.#writing.values()].map((p) => p.catch(() => {})));
+	}
+
+	retrySaves() {
+		this.saveError = null;
+		for (const m of this.macros) this.#dirty.add(m.id);
+		void this.flush();
 	}
 
 	// --- running ----------------------------------------------------------------------

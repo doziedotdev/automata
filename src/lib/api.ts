@@ -29,6 +29,7 @@ export interface Events {
 	'pick:done': Point | null;
 	hotkeys: HotkeyStatus[];
 	notice: Notice;
+	'app:closing': null;
 }
 
 export async function on<E extends keyof Events>(event: E, handler: (payload: Events[E]) => void): Promise<Unlisten> {
@@ -59,6 +60,7 @@ export const api = {
 	importMacro: (path: string) => call<Macro>('import_macro', { path }),
 	canonicalKeys: (keys: string) => call<string>('canonical_keys', { keys }),
 	startedMacro: () => call<Macro | null>('started_macro'),
+	quit: () => call<void>('quit'),
 	hudState: () => call<{ running: boolean; recording: boolean; hotkeys: HotkeyStatus[] }>('hud_state')
 };
 

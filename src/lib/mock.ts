@@ -172,6 +172,7 @@ export const mock = {
 				library.splice(library.findIndex((x) => x.id === args.id), 1);
 				return;
 			case 'set_active_macro':
+			case 'quit':
 				return;
 			case 'run_macro':
 				if (timer) {

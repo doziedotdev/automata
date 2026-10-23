@@ -48,6 +48,8 @@ impl Default for Settings {
 }
 
 const FORMAT: u32 = 1;
+/// Earlier versions kept per macro in `history/<id>/`.
+const HISTORY_KEEP: usize = 20;
 
 #[derive(Serialize, Deserialize)]
 struct Envelope {
@@ -110,16 +112,42 @@ impl Store {
 
     pub fn save_macro(&self, m: &Macro) -> Result<(), String> {
         let json = serde_json::to_vec_pretty(m).map_err(|e| e.to_string())?;
-        write_atomic(&self.macro_path(&m.id)?, &json)
+        let path = self.macro_path(&m.id)?;
+        self.keep_version(&m.id, &path);
+        write_atomic(&path, &json)
     }
 
+    /// Before overwriting, keep the previous file as a timestamped version (at most one
+    /// per minute, the newest `HISTORY_KEEP` per macro) in `history/<id>/`.
+    fn keep_version(&self, id: &str, path: &Path) {
+        let Ok(prev) = fs::metadata(path).and_then(|m| m.modified()) else { return };
+        let minute = prev.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 60).unwrap_or(0);
+        let dir = self.dir.join("history").join(id);
+        let target = dir.join(format!("{minute}.json"));
+        if target.exists() || fs::create_dir_all(&dir).is_err() || fs::copy(path, &target).is_err() {
+            return;
+        }
+        if let Ok(entries) = fs::read_dir(&dir) {
+            let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+            files.sort();
+            let excess = files.len().saturating_sub(HISTORY_KEEP);
+            for old in &files[..excess] {
+                let _ = fs::remove_file(old);
+            }
+        }
+    }
+
+    /// Deleting moves the macro to `trash/`, so a mistake can always be undone by hand.
     pub fn delete_macro(&self, id: &str) -> Result<(), String> {
         let path = self.macro_path(id)?;
-        match fs::remove_file(&path) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(format!("Could not delete {}: {e}", path.display())),
+        if !path.exists() {
+            return Ok(());
         }
+        let trash = self.dir.join("trash");
+        fs::create_dir_all(&trash).map_err(|e| format!("Could not delete {}: {e}", path.display()))?;
+        let target = trash.join(format!("{id}.json"));
+        let _ = fs::remove_file(&target);
+        fs::rename(&path, &target).map_err(|e| format!("Could not delete {}: {e}", path.display()))
     }
 
     pub fn load_settings(&self) -> Settings {
@@ -196,6 +224,24 @@ mod tests {
         store.delete_macro("abc").unwrap();
         store.delete_macro("abc").unwrap();
         assert!(store.load_macros().macros.is_empty());
+        // Deleted macros are kept in trash/, recoverable by hand.
+        assert!(dir.join("trash").join("abc.json").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn saving_over_a_macro_keeps_the_previous_version() {
+        let dir = temp_dir("history");
+        let store = Store::new(dir.clone());
+        let mut m = sample();
+        store.save_macro(&m).unwrap();
+        m.name = "Farm v2".into();
+        store.save_macro(&m).unwrap();
+        let versions: Vec<_> = fs::read_dir(dir.join("history").join("abc")).unwrap().flatten().collect();
+        assert_eq!(versions.len(), 1);
+        let old = fs::read_to_string(versions[0].path()).unwrap();
+        assert!(old.contains("\"Farm\""), "the previous version was kept");
+        assert_eq!(store.load_macros().macros[0].name, "Farm v2");
         let _ = fs::remove_dir_all(dir);
     }
 

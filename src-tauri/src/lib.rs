@@ -493,6 +493,25 @@ fn canonical_keys(keys: String) -> Result<String, String> {
     keys::canonical_combo(&keys)
 }
 
+/// Release anything a running macro is holding, end any recording, and exit.
+fn shutdown(h: &AppHandle) {
+    let app = h.state::<App>();
+    app.engine.stop();
+    for _ in 0..30 {
+        if app.engine.running_macro().is_none() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    end_recording(h);
+    h.exit(0);
+}
+
+#[tauri::command]
+fn quit(h: AppHandle) {
+    shutdown(&h);
+}
+
 #[tauri::command]
 fn started_macro(app: State<App>) -> Option<Macro> {
     app.started.lock().unwrap().clone()
@@ -597,19 +616,16 @@ pub fn run() {
         .setup(setup)
         .on_window_event(|window, event| {
             if window.label() == "main" {
-                if let WindowEvent::CloseRequested { .. } = event {
-                    let h = window.app_handle();
-                    let app = h.state::<App>();
-                    // Release anything a running macro is holding before the process exits.
-                    app.engine.stop();
-                    for _ in 0..30 {
-                        if app.engine.running_macro().is_none() {
-                            break;
-                        }
-                        std::thread::sleep(Duration::from_millis(10));
-                    }
-                    end_recording(h);
-                    h.exit(0);
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    // Let the editor save pending changes first; it calls `quit` when done.
+                    // If it doesn't answer in time, quit anyway.
+                    api.prevent_close();
+                    let h = window.app_handle().clone();
+                    let _ = h.emit("app:closing", ());
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_secs(3));
+                        shutdown(&h);
+                    });
                 }
             }
         })
@@ -633,6 +649,7 @@ pub fn run() {
             canonical_keys,
             started_macro,
             hud_state,
+            quit,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

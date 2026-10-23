@@ -116,6 +116,12 @@
 			/>
 		</span>
 		<span class="estimate">{estimate}</span>
+		<!-- Saving is automatic; say so, and say loudly when it isn't working. -->
+		{#if app.saveStatus === 'error'}
+			<button class="save error" title={app.saveError ?? ''} onclick={() => app.retrySaves()}>Not saved · retry</button>
+		{:else}
+			<span class="save" aria-live="polite">{app.saveStatus === 'saving' ? 'Saving…' : 'Saved'}</span>
+		{/if}
 
 		<span class="spacer"></span>
 
@@ -227,6 +233,16 @@
 	.estimate {
 		color: var(--ink-3);
 		font-size: 13px;
+	}
+	.save {
+		color: var(--ink-3);
+		font-size: 13px;
+	}
+	.save.error {
+		color: var(--madder);
+		font-weight: 700;
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	.spacer {
 		flex: 1;

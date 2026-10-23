@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { app } from '$lib/app.svelte';
 	import type { Curve, MouseButton, Step } from '$lib/types';
-	import { formatDuration, plural } from '$lib/format';
+	import { formatDuration, plural, textSegments } from '$lib/format';
+	import Keycaps from './Keycaps.svelte';
 	import NumberField from './NumberField.svelte';
 	import DurationField from './DurationField.svelte';
 	import Choice from './Choice.svelte';
@@ -10,6 +11,8 @@
 	import TextField from './TextField.svelte';
 
 	let { step, expanded = false }: { step: Step; expanded?: boolean } = $props();
+
+	const WHITESPACE = { Space: ' ', Enter: '\n', Tab: '\t' } as const;
 
 	const BUTTONS: { value: MouseButton; label: string }[] = [
 		{ value: 'left', label: 'left' },
@@ -169,10 +172,24 @@
 		<span>Let go of</span>
 		<KeysField value={step.keys} label="Keys to release" onchange={(v) => v && set({ keys: v })} />
 	{:else if step.kind === 'type'}
-		<span>Type</span>
-		<TextField value={step.text} label="Text to type" placeholder="what to type" oninput={(v) => set({ text: v }, 'text')} />
-		<span>one key every</span>
-		<DurationField ms={step.delay_ms} label="Time between keys" max={60_000} onchange={(v) => set({ delay_ms: v }, 'delay')} />
+		{@const segs = textSegments(step.text)}
+		{#if segs.length === 1 && 'key' in segs[0]}
+			<!-- Text that is one key over and over reads as a key press: "Press Space 16× every 200 ms". -->
+			{@const run = segs[0]}
+			<span>Press</span>
+			<Keycaps combo={run.key} size="small" />
+			<span class="tight"><NumberField value={run.count} label="Number of presses" min={1} max={10_000} onchange={(n) => set({ text: WHITESPACE[run.key].repeat(n) }, 'count')} />×</span>
+			{#if run.count > 1}
+				<span>every</span>
+				<DurationField ms={step.delay_ms} label="Time between presses" max={60_000} onchange={(v) => set({ delay_ms: v }, 'delay')} />
+			{/if}
+		{:else}
+			<span>Type</span>
+			<TextField value={step.text} label="Text to type" placeholder="what to type" oninput={(v) => set({ text: v }, 'text')} />
+			<span>with</span>
+			<DurationField ms={step.delay_ms} label="Time between keys" max={60_000} onchange={(v) => set({ delay_ms: v }, 'delay')} />
+			<span>between keys</span>
+		{/if}
 	{:else if step.kind === 'wait'}
 		<span>Wait</span>
 		<DurationField ms={step.ms} label="Wait time" onchange={(v) => set({ ms: v }, 'ms')} />

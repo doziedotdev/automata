@@ -216,6 +216,8 @@ impl Engine {
                     speed: if m.speed.is_finite() && m.speed > 0.0 { m.speed.clamp(0.05, 50.0) } else { 1.0 },
                     held_buttons: Vec::new(),
                     held_keys: Vec::new(),
+                    repeat_at: None,
+                    sticky: Vec::new(),
                     actions: 0,
                 };
                 let result = runner.run(&m, countdown_ms);
@@ -281,6 +283,9 @@ const MIN_LOOP_PERIOD: Duration = Duration::from_millis(1);
 /// Pause between press and first motion of an authored drag, and before release.
 /// Many apps ignore a drag that moves in the same instant the button goes down.
 const DRAG_SETTLE_MS: u32 = 40;
+/// Key repeat for held keys, like a keyboard's: a short delay, then a steady rate.
+const KEY_REPEAT_DELAY: Duration = Duration::from_millis(300);
+const KEY_REPEAT_EVERY: Duration = Duration::from_millis(33);
 
 struct Runner {
     clock: Clock,
@@ -293,6 +298,10 @@ struct Runner {
     speed: f64,
     held_buttons: Vec<MouseButton>,
     held_keys: Vec<Key>,
+    /// When held keys are next re-sent (key repeat); `None` while nothing is held.
+    repeat_at: Option<Duration>,
+    /// Keys held across steps by a "hold down" step, until its matching release.
+    sticky: Vec<Key>,
     actions: u64,
 }
 
@@ -333,7 +342,7 @@ impl Runner {
             if m.repeat != 0 && cycle >= m.repeat {
                 return Ok(());
             }
-            self.clock.sleep_until(began + MIN_LOOP_PERIOD)?;
+            self.wait_until(began + MIN_LOOP_PERIOD)?;
         }
     }
 
@@ -351,10 +360,29 @@ impl Runner {
 
     fn sleep_ms(&mut self, ms: u32) -> Result<(), Halt> {
         if ms > 0 {
-            let d = self.scaled(ms);
-            self.clock.sleep(d)?;
+            let deadline = self.clock.now() + self.scaled(ms);
+            self.wait_until(deadline)?;
         }
         Ok(())
+    }
+
+    /// Sleep until `deadline`, re-sending held keys meanwhile the way a keyboard does.
+    /// A physically held key keeps reporting "down" (key repeat); many games treat a key
+    /// whose repeats stop as released, so a held key must keep repeating, including while
+    /// other keys are tapped.
+    fn wait_until(&mut self, deadline: Duration) -> Result<(), Halt> {
+        loop {
+            match self.repeat_at {
+                Some(at) if !self.held_keys.is_empty() && at < deadline => {
+                    self.clock.sleep_until(at)?;
+                    for k in self.held_keys.clone() {
+                        self.sink.key(k, true);
+                    }
+                    self.repeat_at = Some(at + KEY_REPEAT_EVERY);
+                }
+                _ => return Ok(self.clock.sleep_until(deadline)?),
+            }
+        }
     }
 
     /// Tell the progress ticker how much wall time to leave out of "elapsed".
@@ -407,11 +435,27 @@ impl Runner {
         if !self.held_keys.contains(&k) {
             self.held_keys.push(k);
         }
+        // The first held key starts the repeat after the usual delay. Later presses don't
+        // restart it, so a held key keeps repeating while others are tapped.
+        if self.repeat_at.is_none() {
+            self.repeat_at = Some(self.clock.now() + KEY_REPEAT_DELAY);
+        }
     }
 
     fn key_up(&mut self, k: Key) {
         self.sink.key(k, false);
         self.held_keys.retain(|h| *h != k);
+        if self.held_keys.is_empty() {
+            self.repeat_at = None;
+        } else {
+            // Re-assert keys held by a "hold down" step, so releasing a tapped key never
+            // reads as releasing the held one. (Not the rest of a combo being released.)
+            for h in self.sticky.clone() {
+                if h != k && self.held_keys.contains(&h) {
+                    self.sink.key(h, true);
+                }
+            }
+        }
     }
 
     fn release_all(&mut self) {
@@ -438,7 +482,7 @@ impl Runner {
                 for i in 0..(*count).max(1) {
                     if i > 0 {
                         next += self.scaled(self.jitter(*interval_ms, *jitter_ms));
-                        self.clock.sleep_until(next)?;
+                        self.wait_until(next)?;
                     }
                     if let Some(p) = at {
                         let j = *jitter_px as i32;
@@ -511,7 +555,7 @@ impl Runner {
                 for i in 0..(*count).max(1) {
                     if i > 0 {
                         next += self.scaled(*interval_ms);
-                        self.clock.sleep_until(next)?;
+                        self.wait_until(next)?;
                     }
                     self.guard_focus()?;
                     for k in &combo {
@@ -530,11 +574,15 @@ impl Runner {
                 self.guard_focus()?;
                 for k in combo {
                     self.key_down(k);
+                    if !self.sticky.contains(&k) {
+                        self.sticky.push(k);
+                    }
                 }
                 self.actions += 1;
             }
             Action::KeyUp { keys } => {
                 let combo = keys::parse_combo(keys).map_err(Halt::Invalid)?;
+                self.sticky.retain(|s| !combo.contains(s));
                 for k in combo.into_iter().rev() {
                     self.key_up(k);
                 }
@@ -544,7 +592,7 @@ impl Runner {
                 for (i, ch) in text.chars().enumerate() {
                     if i > 0 {
                         next += self.scaled(*delay_ms);
-                        self.clock.sleep_until(next)?;
+                        self.wait_until(next)?;
                     }
                     self.guard_focus()?;
                     self.type_char(ch);
@@ -574,7 +622,7 @@ impl Runner {
                     if *times != 0 && i >= *times {
                         break Ok(());
                     }
-                    if let Err(e) = self.clock.sleep_until(began + MIN_LOOP_PERIOD) {
+                    if let Err(e) = self.wait_until(began + MIN_LOOP_PERIOD) {
                         break Err(e.into());
                     }
                 };
@@ -615,12 +663,12 @@ impl Runner {
         let start = self.clock.now();
         if relative {
             for (at, dx, dy) in motion::relative_deltas(&points, origin) {
-                self.clock.sleep_until(start + self.scaled(at))?;
+                self.wait_until(start + self.scaled(at))?;
                 self.sink.move_by(dx, dy);
             }
         } else {
             for (at, p) in points {
-                self.clock.sleep_until(start + self.scaled(at))?;
+                self.wait_until(start + self.scaled(at))?;
                 self.sink.move_to(p);
             }
         }
@@ -633,7 +681,7 @@ impl Runner {
         let start = self.clock.now();
         let t0 = first.t();
         for s in samples {
-            self.clock.sleep_until(start + self.scaled(s.t().saturating_sub(t0)))?;
+            self.wait_until(start + self.scaled(s.t().saturating_sub(t0)))?;
             if relative {
                 if s.3 != 0 || s.4 != 0 {
                     self.sink.move_by(s.3, s.4);
@@ -828,6 +876,40 @@ mod tests {
         let evs = log.evs();
         assert!(evs.contains(&Ev::Key(0x57, false)), "W released: {evs:?}");
         assert!(evs.contains(&Ev::Button(MouseButton::Right, false)), "right button released");
+    }
+
+    /// The user's "KCD Vitality Farm": hold Up, tap Space, release Up. A game must keep
+    /// seeing Up held the whole time, like a real keyboard reports it.
+    #[test]
+    fn held_key_stays_held_and_repeats_while_other_keys_are_tapped() {
+        let m = mac(vec![
+            step(Action::KeyDown { keys: "Up".into() }),
+            step(Action::Wait { ms: 150, jitter_ms: 0 }),
+            step(Action::Key { keys: "Space".into(), count: 4, interval_ms: 200, hold_ms: 0 }),
+            step(Action::KeyUp { keys: "Up".into() }),
+        ]);
+        let (log, _) = run_with(m, Guard::none(), None);
+        let evs = log.evs();
+        let up_down = Ev::Key(0x26, true);
+        let up_up = Ev::Key(0x26, false);
+        // Released exactly once, at the very end.
+        assert_eq!(evs.iter().filter(|e| **e == up_up).count(), 1);
+        assert_eq!(evs.last(), Some(&up_up));
+        // Repeated like a held key (about 750 ms held: first repeat at 300 ms, then every 33 ms).
+        let repeats = evs.iter().filter(|e| **e == up_down).count();
+        assert!(repeats >= 10, "Up was only sent down {repeats} times");
+        // Every Space release is followed straight away by Up re-asserted.
+        for (i, e) in evs.iter().enumerate() {
+            if *e == Ev::Key(0x20, false) {
+                assert_eq!(evs.get(i + 1), Some(&up_down), "Up not re-asserted after Space at {i}: {evs:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_repeats_when_nothing_is_held() {
+        let (log, _) = run_with(mac(vec![step(Action::Key { keys: "A".into(), count: 1, interval_ms: 0, hold_ms: 0 }), step(Action::Wait { ms: 400, jitter_ms: 0 })]), Guard::none(), None);
+        assert_eq!(log.evs(), vec![Ev::Key(0x41, true), Ev::Key(0x41, false)]);
     }
 
     #[test]

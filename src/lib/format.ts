@@ -35,6 +35,31 @@ export function visibleWhitespace(text: string): string {
 		.replace(/ {2,}/g, (m) => '␣'.repeat(m.length));
 }
 
+export type Segment = { text: string } | { key: 'Space' | 'Enter' | 'Tab'; count: number };
+
+/**
+ * Split text for display, turning whitespace you couldn't otherwise see into keys:
+ * newlines and tabs always, spaces when leading, trailing, doubled or the whole text.
+ * Single spaces between words stay as text.
+ */
+export function textSegments(text: string): Segment[] {
+	const out: Segment[] = [];
+	const onlySpaces = !text.replace(/[\n\t]/g, '').trim();
+	const re = /( +|\n+|\t+)/g;
+	let last = 0;
+	for (const m of text.matchAll(re)) {
+		const i = m.index ?? 0;
+		const run = m[0];
+		const visible = run[0] !== ' ' || onlySpaces || run.length > 1 || i === 0 || i + run.length === text.length;
+		if (!visible) continue;
+		if (i > last) out.push({ text: text.slice(last, i) });
+		out.push({ key: run[0] === ' ' ? 'Space' : run[0] === '\n' ? 'Enter' : 'Tab', count: run.length });
+		last = i + run.length;
+	}
+	if (last < text.length) out.push({ text: text.slice(last) });
+	return out;
+}
+
 export function formatCount(n: number): string {
 	return n.toLocaleString('en-US');
 }

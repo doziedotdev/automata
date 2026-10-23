@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { visibleWhitespace } from '$lib/format';
+	import { tick } from 'svelte';
+	import { textSegments } from '$lib/format';
 
 	interface Props {
 		value: string;
@@ -8,29 +9,45 @@
 		oninput: (value: string) => void;
 	}
 	let { value, label, placeholder = '', oninput }: Props = $props();
-	let focused = $state(false);
+	let editing = $state(false);
+	let input = $state<HTMLInputElement | null>(null);
 
-	// Newlines and tabs can't live in a one-line field: they show as ⏎ and ⇥ while editing.
-	// When not editing, spaces that would otherwise be invisible (leading, trailing,
-	// doubled, or text that is only spaces) show as ␣.
-	const editing = $derived(value.replace(/\n/g, '⏎').replace(/\t/g, '⇥'));
-	const shown = $derived(focused ? editing : visibleWhitespace(value));
+	// At rest, whitespace you couldn't see is drawn as keys ([Space] ×3, [Enter]) like
+	// any other key. While editing, newlines and tabs show as ⏎ and ⇥ in the one-line field.
+	const segments = $derived(textSegments(value));
+	const editText = $derived(value.replace(/\n/g, '⏎').replace(/\t/g, '⇥'));
+
+	async function edit() {
+		editing = true;
+		await tick();
+		input?.focus();
+		input?.select();
+	}
 </script>
 
-<input
-	class="text"
-	aria-label={label}
-	spellcheck="false"
-	{placeholder}
-	value={shown}
-	style:width="{Math.min(42, Math.max(8, shown.length + 1))}ch"
-	onfocus={() => (focused = true)}
-	onblur={() => (focused = false)}
-	oninput={(e) => oninput((e.currentTarget as HTMLInputElement).value.replace(/⏎/g, '\n').replace(/⇥/g, '\t'))}
-	onkeydown={(e) => {
-		if (e.key === 'Enter' || e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur();
-	}}
-/>
+{#if editing || !value}
+	<input
+		bind:this={input}
+		class="text"
+		aria-label={label}
+		spellcheck="false"
+		{placeholder}
+		value={editText}
+		style:width="{Math.min(42, Math.max(8, editText.length + 1))}ch"
+		onfocus={() => (editing = true)}
+		onblur={() => (editing = false)}
+		oninput={(e) => oninput((e.currentTarget as HTMLInputElement).value.replace(/⏎/g, '\n').replace(/⇥/g, '\t'))}
+		onkeydown={(e) => {
+			if (e.key === 'Enter' || e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur();
+		}}
+	/>
+{:else}
+	<button class="text face" aria-label="{label}: {value}. Press to edit." onclick={edit} onfocus={edit}>
+		{#each segments as seg, i (i)}
+			{#if 'key' in seg}<span class="kbd">{seg.key}</span>{#if seg.count > 1}<span class="times">×{seg.count}</span>{/if}{:else}<span class="words">{seg.text}</span>{/if}
+		{/each}
+	</button>
+{/if}
 
 <style>
 	.text {
@@ -53,5 +70,22 @@
 	.text::placeholder {
 		color: var(--ink-3);
 		font-weight: 400;
+	}
+	.face {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		max-width: 42ch;
+		overflow: hidden;
+		white-space: pre;
+		text-align: left;
+	}
+	.words {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.times {
+		color: var(--ink-3);
+		font-size: 12px;
 	}
 </style>

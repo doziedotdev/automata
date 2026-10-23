@@ -3,7 +3,7 @@
 // own richer, editable version of the same sentences.
 
 import type { Kind, Step } from './types';
-import { formatDuration, plural, visibleWhitespace } from './format';
+import { formatDuration, plural, textSegments, visibleWhitespace } from './format';
 
 /** The three punch positions: mouse, keyboard, time. Kinds read by their pattern. */
 export type Holes = [boolean, boolean, boolean];
@@ -67,6 +67,8 @@ export function describe(s: Step): string {
 		case 'key_up':
 			return `Let go of ${s.keys}`;
 		case 'type': {
+			const segs = textSegments(s.text);
+			if (segs.length === 1 && 'key' in segs[0]) return `Press ${segs[0].key}${segs[0].count > 1 ? ` ${segs[0].count}×` : ''}`;
 			const text = visibleWhitespace(s.text);
 			return `Type “${text.length > 40 ? `${text.slice(0, 40)}…` : text}”`;
 		}

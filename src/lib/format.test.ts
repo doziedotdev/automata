@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { formatMs, visibleWhitespace } from './format';
+import { formatMs, textSegments, visibleWhitespace } from './format';
 
 describe('visible whitespace', () => {
 	test('text that is only spaces shows every space', () => {
@@ -13,6 +13,25 @@ describe('visible whitespace', () => {
 	});
 	test('newlines and tabs are marked', () => {
 		expect(visibleWhitespace('a\nb\tc')).toBe('a⏎b⇥c');
+	});
+});
+
+describe('text segments for keycap display', () => {
+	test('only spaces is one Space key with a count', () => {
+		expect(textSegments('   ')).toEqual([{ key: 'Space', count: 3 }]);
+	});
+	test('words with single spaces stay plain text', () => {
+		expect(textSegments('hello there')).toEqual([{ text: 'hello there' }]);
+	});
+	test('newline, tab, doubled and edge spaces become keys', () => {
+		expect(textSegments(' hi  there\n')).toEqual([
+			{ key: 'Space', count: 1 },
+			{ text: 'hi' },
+			{ key: 'Space', count: 2 },
+			{ text: 'there' },
+			{ key: 'Enter', count: 1 }
+		]);
+		expect(textSegments('a\tb')).toEqual([{ text: 'a' }, { key: 'Tab', count: 1 }, { text: 'b' }]);
 	});
 });
 

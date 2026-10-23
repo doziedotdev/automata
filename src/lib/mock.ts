@@ -72,6 +72,10 @@ if (params.has('firstrun')) settings.onboarded = false;
 const themeParam = params.get('theme');
 if (themeParam === 'light' || themeParam === 'dark') settings.theme = themeParam;
 if (params.has('run') && library[0]) setTimeout(() => startRun(library[0], false), 300);
+// ?spaces: typed text with whitespace, to show it drawn as keys.
+if (params.has('spaces') && library[0]) {
+	library[0].steps.splice(1, 0, s({ kind: 'type', text: '   ', delay_ms: 40 }), s({ kind: 'type', text: ' gg  wp\n', delay_ms: 40 }));
+}
 // ?long: a long-named macro sitting on a jittered wait, to prove the HUD truncates the name, not the stop key.
 if (params.has('long') && library[3]) {
 	library[3].name = 'Inventory sort for the weekly raid';

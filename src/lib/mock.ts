@@ -153,7 +153,7 @@ export const mock = {
 		switch (cmd) {
 			case 'bootstrap':
 				return {
-					macros: structuredClone(library), broken: [], settings: { ...settings }, version: '0.1.0',
+					macros: structuredClone(library), broken: [], settings: { ...settings }, version: '0.1.1',
 					screen: { left: 0, top: 0, width: 2560, height: 1440 },
 					hotkeys: [
 						{ action: { type: 'runToggle' }, keys: settings.runHotkey, error: null },

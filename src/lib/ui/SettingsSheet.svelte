@@ -11,7 +11,7 @@
 	const err = (type: 'runToggle' | 'pause' | 'recordToggle') => app.hotkeyFor(type)?.error ?? null;
 
 	const HOTKEYS: { key: 'runHotkey' | 'pauseHotkey' | 'recordHotkey'; type: 'runToggle' | 'pause' | 'recordToggle'; label: string; hint: string }[] = [
-		{ key: 'runHotkey', type: 'runToggle', label: 'Run or stop', hint: 'Runs the open macro; stops any run.' },
+		{ key: 'runHotkey', type: 'runToggle', label: 'Run or stop', hint: 'Runs the open macro; stops any run. Esc also stops.' },
 		{ key: 'pauseHotkey', type: 'pause', label: 'Pause or resume', hint: 'Freezes the run where it is.' },
 		{ key: 'recordHotkey', type: 'recordToggle', label: 'Record', hint: 'Starts and stops recording, even in a game.' }
 	];
@@ -25,7 +25,7 @@
 <Sheet title="Settings" onclose={() => (app.settingsOpen = false)} width={600}>
 	<section>
 		<h3>Hotkeys</h3>
-		<p class="lead">These work everywhere, including over fullscreen games. Stop is always one key away.</p>
+		<p class="lead">These work everywhere, including over fullscreen games. Stop is always one key away, and Esc stops a run too.</p>
 		{#each HOTKEYS as h (h.key)}
 			<div class="line">
 				<span class="text"><strong>{h.label}</strong><span>{h.hint}</span></span>

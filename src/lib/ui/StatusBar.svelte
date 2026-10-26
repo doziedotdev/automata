@@ -48,6 +48,7 @@
 		{#each legend as { h, label } (label)}
 			<span class="hk"><Keycaps combo={h!.keys} size="small" />{label}</span>
 		{/each}
+		{#if run}<span class="hk"><Keycaps combo="Esc" size="small" />stop</span>{/if}
 		<button class="icon-btn" aria-label="Settings" title="Settings (Ctrl+,)" onclick={() => (app.settingsOpen = true)}>
 			<Settings size={15} />
 		</button>

@@ -28,6 +28,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use crate::coalesce::{Layout, RawEvent};
 use crate::input;
 use crate::keys;
+use crate::stop_key;
 use crate::model::{MouseButton, Point};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +52,8 @@ pub enum OsEvent {
     Hotkey(HotkeyAction),
     PickMove(Point),
     Picked(Option<Point>),
+    /// A physical Esc press while a run is active.
+    StopRun,
 }
 
 pub type OsEmit = Arc<dyn Fn(OsEvent) + Send + Sync>;
@@ -68,6 +71,7 @@ enum Command {
     StopRecording(mpsc::Sender<Recording>),
     StartPick,
     CancelPick,
+    RunActive(bool),
 }
 
 const WM_WAKE: u32 = WM_APP + 1;
@@ -105,6 +109,8 @@ impl InputThread {
                         module,
                         raw_hwnd,
                         hooks: None,
+                        stop_hook: None,
+                        run_active: false,
                         timer: 0,
                         hotkeys: Vec::new(),
                         mode: Mode::Idle,
@@ -149,6 +155,11 @@ impl InputThread {
 
     pub fn cancel_pick(&self) {
         self.send(Command::CancelPick);
+    }
+
+    /// Tell the input thread whether a run is active. While one is, Esc stops it.
+    pub fn set_run_active(&self, on: bool) {
+        self.send(Command::RunActive(on));
     }
 }
 
@@ -208,6 +219,9 @@ struct State {
     module: Option<HINSTANCE>,
     raw_hwnd: HWND,
     hooks: Option<(HHOOK, HHOOK)>,
+    /// Keyboard hook that watches for Esc; installed only while a run is active.
+    stop_hook: Option<HHOOK>,
+    run_active: bool,
     timer: usize,
     hotkeys: Vec<(i32, HotkeyAction, u16)>,
     mode: Mode,
@@ -269,6 +283,30 @@ impl State {
                 let _ = UnhookWindowsHookEx(m);
                 let _ = UnhookWindowsHookEx(k);
             }
+        }
+    }
+
+    /// Install the Esc watcher for the length of a run. It is a hook of its own, apart from
+    /// the recording and picking hooks, so recording behaves exactly as before; a run and a
+    /// recording never overlap, and nothing listens to every keystroke while idle.
+    fn set_run_active(&mut self, on: bool) {
+        self.run_active = on;
+        if on && self.stop_hook.is_none() {
+            self.stop_hook = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(stop_key_proc), self.module, 0) }.ok();
+        } else if !on && let Some(hook) = self.stop_hook.take() {
+            unsafe {
+                let _ = UnhookWindowsHookEx(hook);
+            }
+        }
+    }
+
+    /// Observes keys for the Esc watcher. It never consumes anything: the key always
+    /// continues to the focused app.
+    fn on_stop_key(&mut self, msg: u32, info: &KBDLLHOOKSTRUCT) {
+        let injected = info.flags.0 & LLKHF_INJECTED.0 != 0;
+        let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
+        if stop_key::is_stop_press(info.vkCode as u16, injected, down, self.run_active) {
+            (self.emit)(OsEvent::StopRun);
         }
     }
 
@@ -526,6 +564,7 @@ impl State {
             }
             Command::StartPick => self.start_pick(),
             Command::CancelPick => self.end_pick(Some(None)),
+            Command::RunActive(on) => self.set_run_active(on),
         }
     }
 }
@@ -564,6 +603,16 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         if with_state(|s| s.on_key(wparam.0 as u32, info)).unwrap_or(false) {
             return LRESULT(1);
         }
+    }
+    unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// The Esc watcher's hook procedure. It only observes: every event, Esc included, is passed
+/// on, so the focused app still receives the key.
+unsafe extern "system" fn stop_key_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code >= 0 {
+        let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+        with_state(|s| s.on_stop_key(wparam.0 as u32, info));
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }

@@ -76,7 +76,7 @@ if (params.has('run') && library[0]) setTimeout(() => startRun(library[0], false
 if (params.has('spaces') && library[0]) {
 	library[0].steps.splice(1, 0, s({ kind: 'type', text: '   ', delay_ms: 40 }), s({ kind: 'type', text: ' gg  wp\n', delay_ms: 40 }));
 }
-// ?long: a long-named macro sitting on a jittered wait, to prove the HUD truncates the name, not the stop key.
+// ?long: a long-named macro sitting on a jittered wait, to prove the HUD truncates the name, not the stop keys (F6 or Esc).
 if (params.has('long') && library[3]) {
 	library[3].name = 'Inventory sort for the weekly raid';
 	library[3].steps = [library[3].steps[1]];

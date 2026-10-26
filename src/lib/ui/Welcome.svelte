@@ -42,7 +42,7 @@
 	<ol class="how">
 		<li><Keycaps combo={rec} /> <span><strong>Record</strong> something once. It comes back as steps.</span></li>
 		<li><span class="kbd">A</span> <span><strong>Add</strong> or edit steps. Any underlined value can change.</span></li>
-		<li><Keycaps combo={run} /> <span><strong>Run</strong> and <strong>stop</strong> from anywhere, even inside a game.</span></li>
+		<li><Keycaps combo={run} /> <span><strong>Run</strong> and <strong>stop</strong> from anywhere, even inside a game. Esc stops too.</span></li>
 	</ol>
 
 	<h2>Start from an example</h2>

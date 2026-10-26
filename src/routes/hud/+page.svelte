@@ -77,7 +77,7 @@
 			</span>
 			<span class="side">
 				<span class="clock">{formatClock(progress.elapsedMs)}</span>
-				<span class="stop"><Keycaps combo={key('runToggle') ?? 'F6'} size="small" /> stops</span>
+				<span class="stop"><Keycaps combo={key('runToggle') ?? 'F6'} size="small" /> or <Keycaps combo="Esc" size="small" /> stops</span>
 			</span>
 		{/if}
 	{:else if mode === 'record' && record}

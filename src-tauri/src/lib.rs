@@ -5,6 +5,7 @@ mod keys;
 mod model;
 mod motion;
 mod os;
+mod stop_key;
 mod store;
 mod system;
 mod timing;
@@ -547,6 +548,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         guard,
         Arc::new(move |ev| match ev {
             EngineEvent::Started(p) => {
+                eh.state::<App>().input.set_run_active(true);
                 if eh.state::<App>().settings.lock().unwrap().show_hud {
                     show_hud(&eh, false);
                 }
@@ -556,6 +558,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 let _ = eh.emit("run:progress", p);
             }
             EngineEvent::Ended(end) => {
+                eh.state::<App>().input.set_run_active(false);
                 hide_hud(&eh);
                 let _ = eh.emit("run:ended", end);
             }
@@ -568,6 +571,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             // Hotkeys can block briefly (stopping a recording); keep the input thread free.
             let hh = oh.clone();
             std::thread::spawn(move || on_hotkey(&hh, action));
+        }
+        OsEvent::StopRun => {
+            // Off the hook's thread; stopping only flips the run's cancel flag.
+            let hh = oh.clone();
+            std::thread::spawn(move || hh.state::<App>().engine.stop());
         }
         OsEvent::PickMove(p) => {
             let _ = oh.emit("pick:move", p);

@@ -303,9 +303,11 @@ impl State {
     /// Observes keys for the Esc watcher. It never consumes anything: the key always
     /// continues to the focused app.
     fn on_stop_key(&mut self, msg: u32, info: &KBDLLHOOKSTRUCT) {
-        let injected = info.flags.0 & LLKHF_INJECTED.0 != 0;
+        // Only Automata's own tagged input is ignored. Other injected input (remote desktop,
+        // on-screen keyboard) is as good as a physical key press.
+        let from_automata = info.dwExtraInfo == input::AUTOMATA_INPUT_TAG;
         let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
-        if stop_key::is_stop_press(info.vkCode as u16, injected, down, self.run_active) {
+        if stop_key::is_stop_press(info.vkCode as u16, from_automata, down, self.run_active) {
             (self.emit)(OsEvent::StopRun);
         }
     }

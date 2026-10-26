@@ -6,11 +6,13 @@ pub const VK_ESC: u16 = 0x1B;
 
 /// Whether a key event from the low-level keyboard hook should stop the current run.
 ///
-/// Only a physical Esc key-down counts, and only while a run is active. Injected events
-/// are ignored, so an Esc pressed by a macro step (or by another tool) never stops the run
-/// that sent it. The key itself is never consumed; that is the hook's job to honor.
-pub fn is_stop_press(vk: u16, injected: bool, down: bool, run_active: bool) -> bool {
-    run_active && down && !injected && vk == VK_ESC
+/// Only an Esc key-down counts, and only while a run is active. `from_automata` is true for
+/// input Automata sent itself (tagged in `dwExtraInfo`), so an Esc pressed by a macro step
+/// never stops the run that sent it. Other injected input, such as a remote-desktop session
+/// or an on-screen keyboard, counts like a physical key. The key itself is never consumed;
+/// that is the hook's job to honor.
+pub fn is_stop_press(vk: u16, from_automata: bool, down: bool, run_active: bool) -> bool {
+    run_active && down && !from_automata && vk == VK_ESC
 }
 
 #[cfg(test)]
@@ -28,8 +30,15 @@ mod tests {
     }
 
     #[test]
-    fn injected_esc_from_a_macro_step_is_ignored() {
+    fn esc_sent_by_automata_itself_is_ignored() {
         assert!(!is_stop_press(VK_ESC, true, true, true));
+    }
+
+    #[test]
+    fn esc_injected_by_another_tool_stops_the_run() {
+        // Remote desktop or an on-screen keyboard: injected by the OS's flags, but not
+        // tagged by Automata, so the caller passes from_automata = false.
+        assert!(is_stop_press(VK_ESC, false, true, true));
     }
 
     #[test]

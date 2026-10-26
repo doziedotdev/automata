@@ -14,6 +14,10 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use crate::keys::Key;
 use crate::model::{MouseButton, Point};
 
+/// Carried in `dwExtraInfo` of every input Automata sends ("AUTO"), so hooks can tell its
+/// own synthetic input from other injected input such as remote-desktop keystrokes.
+pub const AUTOMATA_INPUT_TAG: usize = 0x4155_544F;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Rect {
     pub left: i32,
@@ -57,7 +61,7 @@ fn mouse(dx: i32, dy: i32, data: u32, flags: MOUSE_EVENT_FLAGS) -> INPUT {
     INPUT {
         r#type: INPUT_MOUSE,
         Anonymous: INPUT_0 {
-            mi: MOUSEINPUT { dx, dy, mouseData: data, dwFlags: flags, time: 0, dwExtraInfo: 0 },
+            mi: MOUSEINPUT { dx, dy, mouseData: data, dwFlags: flags, time: 0, dwExtraInfo: AUTOMATA_INPUT_TAG },
         },
     }
 }
@@ -120,7 +124,7 @@ fn keyboard(vk: u16, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
-            ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 },
+            ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: AUTOMATA_INPUT_TAG },
         },
     }
 }

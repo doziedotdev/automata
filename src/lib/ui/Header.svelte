@@ -64,7 +64,7 @@
 			{:else if app.recording}
 				<button class="btn danger" onclick={() => app.stopRecording()}>
 					<Square size={13} fill="currentColor" /> Stop recording
-					{#if recordKey}<span class="kbd">{recordKey}</span>{/if}
+					{#if recordKey}<span class="kbd">{recordKey}</span> or{/if} <span class="kbd">Esc</span>
 				</button>
 			{:else}
 				<button class="btn record" disabled={app.running} onclick={() => app.startRecording()}>

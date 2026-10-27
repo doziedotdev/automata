@@ -94,7 +94,7 @@
 				<span class="step">{plural(record.events, 'input')} · {formatClock(record.elapsedMs)}</span>
 			</span>
 			<button class="btn small danger" onclick={() => api.stopRecording()}>
-				Stop <span class="kbd">{key('recordToggle') ?? 'F9'}</span>
+				Stop <span class="kbd">{key('recordToggle') ?? 'F9'}</span> or <span class="kbd">Esc</span>
 			</button>
 		{/if}
 	{:else if mode === 'pick'}

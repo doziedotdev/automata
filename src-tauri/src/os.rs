@@ -5,8 +5,9 @@
 //! through a command channel plus a wake-up `PostThreadMessageW`.
 //!
 //! Recording combines two sources:
-//! * low-level hooks for buttons, wheel and keys (with positions, and the injected flag so
-//!   Automata's own playback is never recorded), and
+//! * low-level hooks for buttons, wheel and keys (with positions; input tagged by Automata's
+//!   own playback is never recorded, but other tools' injected input, such as a remote
+//!   desktop session, is), and
 //! * Raw Input for mouse motion, because in games the cursor is captured and only the raw
 //!   device deltas carry the movement.
 
@@ -25,6 +26,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use crate::capture;
 use crate::coalesce::{Layout, RawEvent};
 use crate::input;
 use crate::keys;
@@ -52,8 +54,10 @@ pub enum OsEvent {
     Hotkey(HotkeyAction),
     PickMove(Point),
     Picked(Option<Point>),
-    /// A physical Esc press while a run is active.
+    /// An Esc press while a run is active.
     StopRun,
+    /// An Esc press while a recording (or its countdown) is active.
+    StopRecord,
 }
 
 pub type OsEmit = Arc<dyn Fn(OsEvent) + Send + Sync>;
@@ -72,6 +76,7 @@ enum Command {
     StartPick,
     CancelPick,
     RunActive(bool),
+    RecordActive(bool),
 }
 
 const WM_WAKE: u32 = WM_APP + 1;
@@ -111,6 +116,7 @@ impl InputThread {
                         hooks: None,
                         stop_hook: None,
                         run_active: false,
+                        record_active: false,
                         timer: 0,
                         hotkeys: Vec::new(),
                         mode: Mode::Idle,
@@ -160,6 +166,12 @@ impl InputThread {
     /// Tell the input thread whether a run is active. While one is, Esc stops it.
     pub fn set_run_active(&self, on: bool) {
         self.send(Command::RunActive(on));
+    }
+
+    /// Tell the input thread whether a recording, or its countdown, is active. While one is,
+    /// Esc ends it.
+    pub fn set_record_active(&self, on: bool) {
+        self.send(Command::RecordActive(on));
     }
 }
 
@@ -219,9 +231,10 @@ struct State {
     module: Option<HINSTANCE>,
     raw_hwnd: HWND,
     hooks: Option<(HHOOK, HHOOK)>,
-    /// Keyboard hook that watches for Esc; installed only while a run is active.
+    /// Keyboard hook that watches for Esc; installed only while a run or a recording is active.
     stop_hook: Option<HHOOK>,
     run_active: bool,
+    record_active: bool,
     timer: usize,
     hotkeys: Vec<(i32, HotkeyAction, u16)>,
     mode: Mode,
@@ -286,18 +299,27 @@ impl State {
         }
     }
 
-    /// Install the Esc watcher for the length of a run. It is a hook of its own, apart from
-    /// the recording and picking hooks, so recording behaves exactly as before; a run and a
-    /// recording never overlap, and nothing listens to every keystroke while idle.
-    fn set_run_active(&mut self, on: bool) {
-        self.run_active = on;
-        if on && self.stop_hook.is_none() {
+    /// The Esc watcher is a hook of its own, apart from the recording and picking hooks, so
+    /// recording behaves exactly as before. It is installed only while a run or a recording
+    /// (countdown included) is active, so nothing listens to every keystroke while idle.
+    fn sync_stop_hook(&mut self) {
+        if (self.run_active || self.record_active) && self.stop_hook.is_none() {
             self.stop_hook = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(stop_key_proc), self.module, 0) }.ok();
-        } else if !on && let Some(hook) = self.stop_hook.take() {
+        } else if !self.run_active && !self.record_active && let Some(hook) = self.stop_hook.take() {
             unsafe {
                 let _ = UnhookWindowsHookEx(hook);
             }
         }
+    }
+
+    fn set_run_active(&mut self, on: bool) {
+        self.run_active = on;
+        self.sync_stop_hook();
+    }
+
+    fn set_record_active(&mut self, on: bool) {
+        self.record_active = on;
+        self.sync_stop_hook();
     }
 
     /// Observes keys for the Esc watcher. It never consumes anything: the key always
@@ -307,8 +329,10 @@ impl State {
         // on-screen keyboard) is as good as a physical key press.
         let from_automata = info.dwExtraInfo == input::AUTOMATA_INPUT_TAG;
         let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
-        if stop_key::is_stop_press(info.vkCode as u16, from_automata, down, self.run_active) {
-            (self.emit)(OsEvent::StopRun);
+        match stop_key::stop_target(info.vkCode as u16, from_automata, down, self.run_active, self.record_active) {
+            Some(stop_key::Stop::Run) => (self.emit)(OsEvent::StopRun),
+            Some(stop_key::Stop::Record) => (self.emit)(OsEvent::StopRecord),
+            None => {}
         }
     }
 
@@ -395,12 +419,12 @@ impl State {
     }
 
     fn on_mouse(&mut self, msg: u32, info: &MSLLHOOKSTRUCT) -> bool {
-        let injected = info.flags & LLMHF_INJECTED != 0;
+        let user = capture::is_user_input(info.dwExtraInfo, input::AUTOMATA_INPUT_TAG);
         let pt = Point { x: info.pt.x, y: info.pt.y };
         let own = |s: &State| s.point_is_own(info.pt);
         match &mut self.mode {
             Mode::Idle => false,
-            Mode::Recording(_) if injected => false,
+            Mode::Recording(_) if !user => false,
             Mode::Recording(_) => {
                 if msg != WM_MOUSEMOVE && own(self) {
                     return false;
@@ -438,7 +462,7 @@ impl State {
                 false
             }
             Mode::Picking(pick) => {
-                if injected {
+                if !user {
                     return false;
                 }
                 match msg {
@@ -469,14 +493,14 @@ impl State {
     }
 
     fn on_key(&mut self, msg: u32, info: &KBDLLHOOKSTRUCT) -> bool {
-        let injected = info.flags.0 & LLKHF_INJECTED.0 != 0;
+        let user = capture::is_user_input(info.dwExtraInfo, input::AUTOMATA_INPUT_TAG);
         let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
         let vk = info.vkCode as u16;
         match &mut self.mode {
             Mode::Idle => false,
-            Mode::Recording(_) if injected => false,
+            Mode::Recording(_) if !user => false,
             Mode::Recording(_) => {
-                if self.focus_is_own() || self.hotkeys.iter().any(|(_, _, hv)| *hv == vk) {
+                if !stop_key::records_key(vk) || self.focus_is_own() || self.hotkeys.iter().any(|(_, _, hv)| *hv == vk) {
                     return false;
                 }
                 let Mode::Recording(rec) = &mut self.mode else { return false };
@@ -487,7 +511,7 @@ impl State {
                 false
             }
             Mode::Picking(_) => {
-                if !injected && vk == VK_ESCAPE.0 {
+                if user && vk == VK_ESCAPE.0 {
                     if down {
                         (self.emit)(OsEvent::Picked(None));
                         unsafe {
@@ -567,6 +591,7 @@ impl State {
             Command::StartPick => self.start_pick(),
             Command::CancelPick => self.end_pick(Some(None)),
             Command::RunActive(on) => self.set_run_active(on),
+            Command::RecordActive(on) => self.set_record_active(on),
         }
     }
 }

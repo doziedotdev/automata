@@ -1,3 +1,4 @@
+mod capture;
 mod coalesce;
 mod engine;
 mod input;
@@ -271,6 +272,7 @@ fn begin_recording(h: &AppHandle, countdown_ms: u32) -> Result<(), String> {
             let _ = w.minimize();
         }
     }
+    app.input.set_record_active(true);
     show_hud(h, true);
 
     let h = h.clone();
@@ -320,6 +322,7 @@ fn end_recording(h: &AppHandle) {
             summary
         }),
     };
+    app.input.set_record_active(false);
     hide_hud(h);
     restore_main(h);
     let _ = h.emit("record:state", RecordState { phase: "idle", countdown_ms: 0, elapsed_ms: 0, events: 0 });
@@ -576,6 +579,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             // Off the hook's thread; stopping only flips the run's cancel flag.
             let hh = oh.clone();
             std::thread::spawn(move || hh.state::<App>().engine.stop());
+        }
+        OsEvent::StopRecord => {
+            // Same path as the record hotkey. Stopping waits on the input thread, so it runs
+            // off the hook's thread.
+            let hh = oh.clone();
+            std::thread::spawn(move || end_recording(&hh));
         }
         OsEvent::PickMove(p) => {
             let _ = oh.emit("pick:move", p);

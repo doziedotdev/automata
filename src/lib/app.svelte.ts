@@ -6,6 +6,7 @@ import { api, chooseExportPath, chooseImportPath, inTauri, on } from './api';
 import { newId } from './id';
 import * as tree from './steps';
 import { formatClock, plural } from './format';
+import { checkName, type NameCheck } from './rename';
 import type {
 	HotkeyStatus, Macro, Point, Progress, RecordOptions, RecordState, RecordingSummary,
 	RunEnded, Settings, Step
@@ -152,6 +153,21 @@ class AppState {
 		m.repeat = src.repeat;
 		m.speed = src.speed;
 		this.#save(m.id, true);
+	}
+
+	/**
+	 * Rename a macro. Returns the check result so the caller can show why a name was refused;
+	 * a refused name changes nothing. Macros are stored and referenced by id (file name,
+	 * hotkey, remembered selection), so only `name` changes. Undoable like any other edit.
+	 */
+	renameMacro(id: string, raw: string): NameCheck {
+		const m = this.macros.find((x) => x.id === id);
+		if (!m) return { ok: false, error: 'That macro no longer exists.' };
+		const r = checkName(raw, this.macros, id);
+		if (!r.ok || r.name === m.name) return r;
+		if (this.selectedId !== id) this.select(id);
+		this.edit((x) => (x.name = r.name));
+		return r;
 	}
 
 	/** Delete with a few seconds to undo before the file is removed. */
@@ -450,9 +466,9 @@ function snapshot(m: Macro): Snapshot {
 }
 
 function uniqueName(base: string, macros: Macro[]): string {
-	const names = new Set(macros.map((m) => m.name));
-	if (!names.has(base)) return base;
-	for (let i = 2; ; i++) if (!names.has(`${base} ${i}`)) return `${base} ${i}`;
+	const names = new Set(macros.map((m) => m.name.trim().toLowerCase()));
+	if (!names.has(base.trim().toLowerCase())) return base;
+	for (let i = 2; ; i++) if (!names.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
 }
 
 function safeGet(key: string): string | null {

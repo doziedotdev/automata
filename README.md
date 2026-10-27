@@ -20,6 +20,7 @@ repeat forever {
 - **Always stoppable.** Global hotkeys work over fullscreen games: **F6** run/stop, **F7** pause, **F9** record, plus an optional hotkey per macro. **Esc** also stops a running macro; it is only watched during a run and still reaches the app you are in. Stopping releases anything the macro was holding down.
 - **A run bar that stays out of the way.** A small always-on-top bar shows the current step and the stop key. It never takes focus, and clicks pass through it.
 - **Safety rails.** A countdown before runs started from the window; a run stops itself rather than click Automata's own window or type into it; a warning when the target app runs as administrator (Windows blocks input to those).
+- **Rename in place.** Right-click a macro (or use its ⋯ menu) and choose Rename, double-click its name, or press **F2**. Enter saves, Esc cancels. Names are trimmed, cannot be empty and cannot repeat another macro's name (any letter case). Hotkeys and the open macro follow the rename.
 - **Shareable.** Export a macro to a `.automata.json` file; anyone with Automata can import it.
 
 ## Keyboard
@@ -55,7 +56,7 @@ Statements end at a new line, a `;` or `,`, or where the next command starts. Du
 
 - Input is injected with `SendInput`, the way Windows sends synthetic input. It is not hidden from games or anti-cheat; some games forbid macros.
 - Apps running as administrator only accept input from apps that also run as administrator.
-- Macros are stored as JSON in `%APPDATA%\com.automata.app\macros`.
+- Macros are stored as JSON in `%APPDATA%\com.automata.app\macros`, one `<id>.json` file per macro. The name lives inside the file, so renaming never moves the file.
 
 ## Development
 

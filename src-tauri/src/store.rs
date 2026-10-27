@@ -246,6 +246,26 @@ mod tests {
     }
 
     #[test]
+    fn renaming_rewrites_the_same_file_and_keeps_everything_that_points_at_the_id() {
+        let dir = temp_dir("rename");
+        let store = Store::new(dir.clone());
+        let mut m = sample();
+        store.save_macro(&m).unwrap();
+        m.name = "Night farm".into();
+        store.save_macro(&m).unwrap();
+
+        let files: Vec<_> = fs::read_dir(dir.join("macros")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(files, vec!["abc.json".to_string()], "no file is created or left behind under the old or new name");
+        let loaded = store.load_macros().macros;
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].id, "abc", "hotkey bindings and the open macro are keyed by id");
+        assert_eq!(loaded[0].name, "Night farm");
+        assert_eq!(loaded[0].hotkey.as_deref(), Some("F8"));
+        assert_eq!(loaded[0].steps, sample().steps);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn ids_cannot_escape_the_library() {
         let store = Store::new(temp_dir("ids"));
         let mut m = sample();

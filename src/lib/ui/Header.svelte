@@ -3,6 +3,7 @@
 	import { app } from '$lib/app.svelte';
 	import { estimateMs } from '$lib/describe';
 	import { formatDuration } from '$lib/format';
+	import NameInput from './NameInput.svelte';
 	import NumberField from './NumberField.svelte';
 	import Choice from './Choice.svelte';
 	import KeysField from './KeysField.svelte';
@@ -30,20 +31,9 @@
 
 <header class="head">
 	<div class="title-row">
-		<input
-			class="name"
-			aria-label="Macro name"
-			value={m.name}
-			spellcheck="false"
-			oninput={(e) => app.edit((x) => (x.name = (e.currentTarget as HTMLInputElement).value), 'name')}
-			onblur={(e) => {
-				const v = (e.currentTarget as HTMLInputElement).value.trim();
-				if (!v) app.edit((x) => (x.name = 'Untitled macro'));
-			}}
-			onkeydown={(e) => {
-				if (e.key === 'Enter' || e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur();
-			}}
-		/>
+		<div class="name">
+			{#key m.id}<NameInput id={m.id} />{/key}
+		</div>
 
 		<div class="actions">
 			{#if mine && run}
@@ -158,19 +148,6 @@
 		min-width: 0;
 		font: 600 24px/1.2 var(--font-display);
 		letter-spacing: -0.01em;
-		background: transparent;
-		border: 0;
-		border-radius: var(--r-sm);
-		padding: 2px 6px;
-		margin-left: -6px;
-		transition: background var(--fast) var(--ease);
-	}
-	.name:hover {
-		background: var(--card);
-	}
-	.name:focus {
-		background: var(--card);
-		box-shadow: 0 0 0 2px var(--indigo);
 	}
 	.actions {
 		display: flex;

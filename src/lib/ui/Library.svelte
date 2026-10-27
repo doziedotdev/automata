@@ -1,15 +1,22 @@
 <script lang="ts">
-	import { Plus, Download, Search, Ellipsis, Copy, Upload, Trash2 } from '@lucide/svelte';
+	import { Plus, Download, Search, Ellipsis, Copy, Upload, Trash2, Pencil } from '@lucide/svelte';
+	import { tick } from 'svelte';
 	import { app } from '$lib/app.svelte';
 	import { CATEGORY } from '$lib/describe';
 	import { count, walk } from '$lib/steps';
 	import { plural } from '$lib/format';
 	import type { Macro } from '$lib/types';
 	import Logo from './Logo.svelte';
+	import NameInput from './NameInput.svelte';
+
+	const MENU_WIDTH = 200;
+	const MENU_HEIGHT = 150;
 
 	let query = $state('');
 	let menuFor = $state<{ id: string; top: number; left: number } | null>(null);
 	let search = $state<HTMLInputElement | null>(null);
+	/** The macro whose name is being edited in the list. */
+	let renaming = $state<string | null>(null);
 
 	const filtered = $derived(app.macros.filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase())));
 
@@ -32,6 +39,33 @@
 		if (id) void fn.call(app, id);
 	}
 
+	/** Open the name field in the list row; the macro also becomes the open one. */
+	function startRename(id: string) {
+		menuFor = null;
+		if (app.selectedId !== id) app.select(id);
+		renaming = id;
+	}
+
+	/** Back to the row's own button, so the keyboard picks up where it left off. */
+	async function endRename(id: string) {
+		renaming = null;
+		await tick();
+		document.querySelector<HTMLElement>(`[data-macro="${CSS.escape(id)}"] .pick`)?.focus();
+	}
+
+	/** Open the row menu at (x, y), kept inside the window. */
+	function openMenu(id: string, x: number, y: number) {
+		menuFor = { id, top: Math.max(4, Math.min(y, innerHeight - MENU_HEIGHT)), left: Math.max(4, Math.min(x, innerWidth - MENU_WIDTH)) };
+	}
+
+	function f2(e: KeyboardEvent) {
+		if (e.key !== 'F2' || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !app.ready || renaming) return;
+		if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+		if (!app.current) return;
+		e.preventDefault();
+		startRename(app.current.id);
+	}
+
 	export function focusSearch() {
 		search?.focus();
 	}
@@ -52,23 +86,45 @@
 		{#each filtered as m (m.id)}
 			{@const active = m.id === app.selectedId}
 			{@const live = app.progress?.macroId === m.id}
-			<div class="row" class:active>
-				<button class="pick" aria-current={active ? 'page' : undefined} onclick={() => app.select(m.id)}>
-					<span class="name">{m.name}</span>
-					{#if m.hotkey}<span class="circled" title="Global hotkey {m.hotkey}">{m.hotkey}</span>{/if}
-					<span class="meta">
-						{#if live}<span class="live"><i></i>running</span>{:else}{plural(count(m.steps), 'step')} · {runs(m)}{/if}
-					</span>
-					<span class="strip" aria-hidden="true">
-						{#each strip(m) as c, i (i)}<i class={c}></i>{/each}
-					</span>
-				</button>
+			<!-- Right-click is a shortcut to the same menu the ⋯ button opens, so keyboard users lose nothing. -->
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div
+				class="row"
+				class:active
+				data-macro={m.id}
+				oncontextmenu={(e) => {
+					e.preventDefault();
+					openMenu(m.id, e.clientX, e.clientY);
+				}}
+			>
+				{#if renaming === m.id}
+					<div class="pick editing">
+						<NameInput id={m.id} autofocus label="Rename {m.name}" ondone={() => endRename(m.id)} />
+						<span class="meta">
+							{#if live}<span class="live"><i></i>running</span>{:else}{plural(count(m.steps), 'step')} · {runs(m)}{/if}
+						</span>
+					</div>
+				{:else}
+					<button class="pick" aria-current={active ? 'page' : undefined} onclick={() => app.select(m.id)}>
+						<!-- Double-click is a shortcut: F2 and the menu do the same for the keyboard. -->
+						<!-- svelte-ignore a11y_no_static_element_interactions -->
+						<span class="name" ondblclick={() => startRename(m.id)} title="Double-click to rename (F2)">{m.name}</span>
+						{#if m.hotkey}<span class="circled" title="Global hotkey {m.hotkey}">{m.hotkey}</span>{/if}
+						<span class="meta">
+							{#if live}<span class="live"><i></i>running</span>{:else}{plural(count(m.steps), 'step')} · {runs(m)}{/if}
+						</span>
+						<span class="strip" aria-hidden="true">
+							{#each strip(m) as c, i (i)}<i class={c}></i>{/each}
+						</span>
+					</button>
+				{/if}
 				<button
 					class="icon-btn more"
 					aria-label="More actions for {m.name}"
 					onclick={(e) => {
 						const r = e.currentTarget.getBoundingClientRect();
-						menuFor = menuFor?.id === m.id ? null : { id: m.id, top: r.bottom + 4, left: r.left };
+						if (menuFor?.id === m.id) menuFor = null;
+						else openMenu(m.id, r.left, r.bottom + 4);
 					}}
 				>
 					<Ellipsis size={16} />
@@ -91,11 +147,13 @@
 	}}
 	onkeydown={(e) => {
 		if (menuFor && e.key === 'Escape') menuFor = null;
+		f2(e);
 	}}
 />
 
 {#if menuFor}
 	<div class="row-menu" role="menu" style:top="{menuFor.top}px" style:left="{menuFor.left}px">
+		<button role="menuitem" onclick={() => act(startRename)}><Pencil size={14} /> Rename <span class="kbd">F2</span></button>
 		<button role="menuitem" onclick={() => act(app.duplicateMacro)}><Copy size={14} /> Duplicate</button>
 		<button role="menuitem" onclick={() => act(app.exportMacro)}><Upload size={14} /> Export to share…</button>
 		<button role="menuitem" class="danger" onclick={() => act(app.deleteMacro)}><Trash2 size={14} /> Delete</button>
@@ -173,6 +231,12 @@
 		padding: 8px 36px 9px 10px;
 		text-align: left;
 		border-radius: var(--r);
+	}
+	.editing {
+		font-weight: 600;
+	}
+	.editing .meta {
+		font-weight: 400;
 	}
 	.name {
 		font-weight: 600;
@@ -288,6 +352,9 @@
 	}
 	.row-menu button:hover {
 		background: var(--card-hover);
+	}
+	.row-menu .kbd {
+		margin-left: auto;
 	}
 	.row-menu .danger:hover {
 		background: var(--madder-tint);

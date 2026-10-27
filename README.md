@@ -14,10 +14,10 @@ repeat forever {
 ## What it does
 
 - **Steps you can read.** Click, double click, hold and release buttons, move (instantly, smoothly, or curved like a hand), drag, scroll, press keys and combos, hold keys, type text, wait (exact, ± random, or a range), and loops, nested as deep as you like.
-- **Record and get editable steps back.** Press **F9**, do the task, press **F9** again. The recording comes back as clicks, drags, key combos, typed text and waits, not an opaque blob. You choose whether to keep mouse movement, keep pauses, and merge typing into text, with a live preview.
+- **Record and get editable steps back.** Press **F9**, do the task, press **Esc** or **F9** to end it. The recording comes back as clicks, drags, key combos, typed text and waits, not an opaque blob. You choose whether to keep mouse movement, keep pauses, and merge typing into text, with a live preview.
 - **Write it as text.** The Script view (Ctrl+E) is the same macro in plain language; `click 15x wait 15 secs click 15x` is a valid program. Copy steps in the chain (Ctrl+C) to get text; paste text (Ctrl+V) to get steps.
 - **Game-grade input.** Keys are sent as hardware scan codes. Mouse movement is recorded as raw device motion when a game has captured the cursor, and replayed the same way.
-- **Always stoppable.** Global hotkeys work over fullscreen games: **F6** run/stop, **F7** pause, **F9** record, plus an optional hotkey per macro. **Esc** also stops a running macro; it is only watched during a run and still reaches the app you are in. Stopping releases anything the macro was holding down.
+- **Always stoppable.** Global hotkeys work over fullscreen games: **F6** run/stop, **F7** pause, **F9** record, plus an optional hotkey per macro. **Esc** also stops a running macro and ends a recording; it is only watched during a run or a recording and still reaches the app you are in. Stopping releases anything the macro was holding down.
 - **A run bar that stays out of the way.** A small always-on-top bar shows the current step and the stop key. It never takes focus, and clicks pass through it.
 - **Safety rails.** A countdown before runs started from the window; a run stops itself rather than click Automata's own window or type into it; a warning when the target app runs as administrator (Windows blocks input to those).
 - **Rename in place.** Right-click a macro (or use its ⋯ menu) and choose Rename, double-click its name, or press **F2**. Enter saves, Esc cancels. Names are trimmed, cannot be empty and cannot repeat another macro's name (any letter case). Hotkeys and the open macro follow the rename.
@@ -27,7 +27,7 @@ repeat forever {
 
 | Where | Keys |
 |---|---|
-| Anywhere (global) | F6 run/stop · F7 pause · F9 record (changeable in Settings) · Esc stops a run |
+| Anywhere (global) | F6 run/stop · F7 pause · F9 record (changeable in Settings) · Esc stops a run or ends a recording |
 | App | Ctrl+Enter run · Ctrl+E chain/script · Ctrl+N new macro · Ctrl+F search · Ctrl+, settings · Ctrl+Z / Ctrl+Y undo/redo |
 | Chain | ↑↓ select (Shift extends) · Alt+↑↓ move · A add · Enter edit · Del delete · Ctrl+D duplicate · Ctrl+G loop the selection · Ctrl+Shift+G unloop · Ctrl+/ skip · Ctrl+C / Ctrl+X / Ctrl+V as text |
 | Fields | ↑↓ adjust (Shift ×10) · durations accept `250ms`, `1.5s`, `2m` |
@@ -76,7 +76,7 @@ bun tauri build      # release exe and installer (src-tauri/target/release/bundl
 Layout:
 
 - `src-tauri/src/engine.rs` runs macros: deadline timing on a pausable clock, instant stop, held input released on exit.
-- `src-tauri/src/os.rs` is the input thread: global hotkeys, recording through low-level hooks plus Raw Input, the point picker, and the Esc watcher that stops a run (decision logic in `stop_key.rs`).
+- `src-tauri/src/os.rs` is the input thread: global hotkeys, recording through low-level hooks plus Raw Input, the point picker, and the Esc watcher that stops a run or ends a recording (decision logic in `stop_key.rs`; `capture.rs` decides which injected input recording and picking accept).
 - `src-tauri/src/coalesce.rs` turns a raw recording into readable steps.
 - `src-tauri/src/input.rs` sends input with `SendInput` (scan codes, absolute and relative mouse).
 - `src/lib/script.ts` is the text language (parser and printer, round-trip tested).

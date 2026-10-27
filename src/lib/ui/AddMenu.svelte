@@ -35,7 +35,7 @@
 		{ kind: 'key_up', label: 'Release keys', example: 'Let go of held keys', icon: ArrowUpFromLine, group: 'Keyboard', words: 'release key up let go' },
 		{ kind: 'wait', label: 'Wait', example: 'Wait 15 s, give or take', icon: Timer, group: 'Flow', words: 'wait delay sleep pause time' },
 		{ kind: 'repeat', label: 'Loop', example: 'Repeat steps 3× or forever', icon: Repeat, group: 'Flow', words: 'repeat loop forever times' },
-		{ kind: 'path', label: 'Recorded movement', example: 'Comes from recording (F9)', icon: Route, group: 'Mouse', words: 'path record movement' }
+		{ kind: 'path', label: 'Recorded movement', example: 'Comes from recording (Esc or F9 ends it)', icon: Route, group: 'Mouse', words: 'path record movement' }
 	];
 
 	let query = $state('');

@@ -76,7 +76,7 @@ if (params.has('run') && library[0]) setTimeout(() => startRun(library[0], false
 if (params.has('spaces') && library[0]) {
 	library[0].steps.splice(1, 0, s({ kind: 'type', text: '   ', delay_ms: 40 }), s({ kind: 'type', text: ' gg  wp\n', delay_ms: 40 }));
 }
-// ?long: a long-named macro sitting on a jittered wait, to prove the HUD truncates the name, not the stop keys (F6 or Esc).
+// ?long: a long-named macro sitting on a jittered wait, to prove the HUD truncates the name, not the stop keys (F6 or Esc; Esc or F9 ends a recording).
 if (params.has('long') && library[3]) {
 	library[3].name = 'Inventory sort for the weekly raid';
 	library[3].steps = [library[3].steps[1]];
@@ -153,7 +153,7 @@ export const mock = {
 		switch (cmd) {
 			case 'bootstrap':
 				return {
-					macros: structuredClone(library), broken: [], settings: { ...settings }, version: '0.1.1',
+					macros: structuredClone(library), broken: [], settings: { ...settings }, version: '0.1.2',
 					screen: { left: 0, top: 0, width: 2560, height: 1440 },
 					hotkeys: [
 						{ action: { type: 'runToggle' }, keys: settings.runHotkey, error: null },

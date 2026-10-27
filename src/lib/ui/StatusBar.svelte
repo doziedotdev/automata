@@ -32,7 +32,7 @@
 		{:else if rec.phase === 'countdown'}
 			<i class="lamp rec"></i>Recording in {Math.ceil(rec.countdownMs / 1000)}…
 		{:else if rec.phase === 'recording'}
-			<i class="lamp rec"></i><strong>Recording</strong><span class="sep">·</span>{formatClock(rec.elapsedMs)}<span class="sep">·</span>{plural(rec.events, 'event')}
+			<i class="lamp rec"></i><strong>Recording</strong><span class="sep">·</span>{formatClock(rec.elapsedMs)}<span class="sep">·</span>{plural(rec.events, 'event')}<span class="sep">·</span>Esc or {app.hotkeyFor('recordToggle')?.keys ?? 'F9'} ends
 		{:else}
 			<i class="lamp"></i>Ready
 		{/if}

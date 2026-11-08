@@ -4,11 +4,13 @@
 //! rename) so a crash mid-save never corrupts a macro. Exported macros are wrapped in a
 //! small envelope with a format version so future versions can read old files.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::chain;
 use crate::model::{new_id, Macro};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -47,7 +49,9 @@ impl Default for Settings {
     }
 }
 
-const FORMAT: u32 = 1;
+/// Format 2 adds `macros`: the macros the shared one runs. A file without them is still
+/// written as format 1, so older Automata versions can open it.
+const FORMAT: u32 = 2;
 /// Earlier versions kept per macro in `history/<id>/`.
 const HISTORY_KEEP: usize = 20;
 
@@ -56,6 +60,10 @@ struct Envelope {
     automata: u32,
     #[serde(rename = "macro")]
     m: Macro,
+    /// Every macro `m` runs, directly or through another, so the file works on a PC that
+    /// does not have them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    macros: Vec<Macro>,
 }
 
 pub struct LoadReport {
@@ -117,6 +125,22 @@ impl Store {
         write_atomic(&path, &json)
     }
 
+    /// Save new macros (an import) all or none: if one cannot be written, the ones
+    /// already written are removed again, so no partial chain is left in the library.
+    pub fn save_new_macros(&self, macros: &[Macro]) -> Result<(), String> {
+        for (i, m) in macros.iter().enumerate() {
+            if let Err(e) = self.save_macro(m) {
+                for written in &macros[..i] {
+                    if let Ok(path) = self.macro_path(&written.id) {
+                        let _ = fs::remove_file(path);
+                    }
+                }
+                return Err(e);
+            }
+        }
+        Ok(())
+    }
+
     /// Before overwriting, keep the previous file as a timestamped version (at most one
     /// per minute, the newest `HISTORY_KEEP` per macro) in `history/<id>/`.
     fn keep_version(&self, id: &str, path: &Path) {
@@ -160,32 +184,53 @@ impl Store {
     }
 }
 
-pub fn export_macro(path: &Path, m: &Macro) -> Result<(), String> {
-    let json = serde_json::to_vec_pretty(&Envelope { automata: FORMAT, m: m.clone() }).map_err(|e| e.to_string())?;
+/// Write a macro to share, with every macro it runs (`callees`, from `chain::resolve`).
+pub fn export_macro(path: &Path, m: &Macro, callees: Vec<Macro>) -> Result<(), String> {
+    let automata = if callees.is_empty() { 1 } else { FORMAT };
+    let json = serde_json::to_vec_pretty(&Envelope { automata, m: m.clone(), macros: callees }).map_err(|e| e.to_string())?;
     fs::write(path, json).map_err(|e| format!("Could not write {}: {e}", path.display()))
 }
 
-/// Read a shared macro. It always gets a fresh id so importing twice never overwrites.
-pub fn import_macro(path: &Path, now: u64) -> Result<Macro, String> {
+/// Read a shared macro and the macros it runs, the shared one first. Every macro gets a
+/// fresh id (and the Run macro steps follow), so importing twice never overwrites.
+pub fn import_macros(path: &Path, now: u64) -> Result<Vec<Macro>, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     parse_import(&text, now)
 }
 
-fn parse_import(text: &str, now: u64) -> Result<Macro, String> {
+fn parse_import(text: &str, now: u64) -> Result<Vec<Macro>, String> {
     let value: serde_json::Value = serde_json::from_str(text).map_err(|_| "This file is not an Automata macro (it is not valid JSON).".to_string())?;
-    let mut m: Macro = if let Some(version) = value.get("automata").and_then(|v| v.as_u64()) {
+    let mut macros: Vec<Macro> = if let Some(version) = value.get("automata").and_then(|v| v.as_u64()) {
         if version > FORMAT as u64 {
             return Err("This macro was made with a newer version of Automata. Update Automata to open it.".into());
         }
-        serde_json::from_value(value.get("macro").cloned().unwrap_or_default()).map_err(|e| format!("This macro file is damaged: {e}"))?
+        let env: Envelope = serde_json::from_value(value).map_err(|e| format!("This macro file is damaged: {e}"))?;
+        std::iter::once(env.m).chain(env.macros).collect()
     } else {
-        serde_json::from_value(value).map_err(|_| "This file is not an Automata macro.".to_string())?
+        vec![serde_json::from_value(value).map_err(|_| "This file is not an Automata macro.".to_string())?]
     };
-    m.id = new_id();
-    m.hotkey = None; // the sender's hotkeys may clash with the receiver's
-    m.created = now;
-    m.updated = now;
-    Ok(m)
+    // A macro listed twice is imported once.
+    let mut fresh: HashMap<String, String> = HashMap::new();
+    macros.retain(|m| {
+        if fresh.contains_key(&m.id) {
+            return false;
+        }
+        fresh.insert(m.id.clone(), new_id());
+        true
+    });
+    for m in &mut macros {
+        if chain::direct_callees(&m.steps).iter().any(|id| !fresh.contains_key(*id)) {
+            return Err("This macro runs other macros that are not in the file. Export it again with an Automata version that includes them.".into());
+        }
+        m.id = fresh[&m.id].clone();
+        chain::remap_calls(&mut m.steps, &|old| fresh.get(old).cloned());
+        m.hotkey = None; // the sender's hotkeys may clash with the receiver's
+        m.created = now;
+        m.updated = now;
+    }
+    let by_id: HashMap<&str, &Macro> = macros.iter().map(|m| (m.id.as_str(), m)).collect();
+    chain::resolve(&macros[0], |id| by_id.get(id).map(|m| (*m).clone())).map_err(|e| format!("This file's macros cannot run: {e}"))?;
+    Ok(macros)
 }
 
 #[cfg(test)]
@@ -284,18 +329,69 @@ mod tests {
 
     #[test]
     fn import_reads_envelopes_and_bare_macros_and_refuses_the_future() {
-        let env = serde_json::to_string(&Envelope { automata: 1, m: sample() }).unwrap();
-        let m = parse_import(&env, 99).unwrap();
+        let env = serde_json::to_string(&Envelope { automata: 1, m: sample(), macros: vec![] }).unwrap();
+        let [m] = parse_import(&env, 99).unwrap().try_into().unwrap();
         assert_ne!(m.id, "abc");
         assert_eq!(m.hotkey, None);
         assert_eq!(m.created, 99);
         assert_eq!(m.steps, sample().steps);
 
         let bare = serde_json::to_string(&sample()).unwrap();
-        assert_eq!(parse_import(&bare, 5).unwrap().name, "Farm");
+        assert_eq!(parse_import(&bare, 5).unwrap()[0].name, "Farm");
 
         assert!(parse_import(r#"{"automata": 99, "macro": {}}"#, 0).unwrap_err().contains("newer version"));
         assert!(parse_import("hello", 0).is_err());
         assert!(parse_import(r#"{"x": 1}"#, 0).is_err());
+    }
+
+    fn caller(id: &str, name: &str, calls: &[&str]) -> Macro {
+        let steps = calls.iter().map(|c| Step::new(format!("s-{c}"), Action::Call { macro_id: (*c).into() })).collect();
+        Macro { id: id.into(), name: name.into(), steps, ..sample() }
+    }
+
+    #[test]
+    fn export_bundles_called_macros_and_import_relinks_them_under_new_ids() {
+        let dir = temp_dir("bundle");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("chain.automata.json");
+        let leaf = sample();
+        let mid = caller("mid", "Mid", &["abc"]);
+        let top = caller("top", "Top", &["mid", "abc"]);
+        export_macro(&path, &top, vec![leaf.clone(), mid.clone()]).unwrap();
+        assert!(fs::read_to_string(&path).unwrap().contains("\"automata\": 2"));
+
+        let imported = import_macros(&path, 7).unwrap();
+        let names: Vec<&str> = imported.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(names, vec!["Top", "Farm", "Mid"], "the shared macro comes first");
+        let id_of = |name: &str| imported.iter().find(|m| m.name == name).unwrap().id.clone();
+        assert!(["abc", "mid", "top"].iter().all(|old| imported.iter().all(|m| m.id != *old)));
+        assert_eq!(chain::direct_callees(&imported[0].steps), vec![id_of("Mid").as_str(), id_of("Farm").as_str()]);
+        assert_eq!(chain::direct_callees(&imported[2].steps), vec![id_of("Farm").as_str()]);
+
+        // A macro with no calls stays format 1, which older Automata versions can read.
+        export_macro(&path, &leaf, vec![]).unwrap();
+        assert!(fs::read_to_string(&path).unwrap().contains("\"automata\": 1"));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn import_refuses_files_whose_called_macros_are_missing_or_loop() {
+        let missing = serde_json::to_string(&Envelope { automata: 2, m: caller("top", "Top", &["gone"]), macros: vec![] }).unwrap();
+        assert!(parse_import(&missing, 0).unwrap_err().contains("not in the file"));
+
+        let looped = Envelope { automata: 2, m: caller("a", "A", &["b"]), macros: vec![caller("b", "B", &["a"])] };
+        let err = parse_import(&serde_json::to_string(&looped).unwrap(), 0).unwrap_err();
+        assert!(err.contains("cannot run itself"), "{err}");
+    }
+
+    #[test]
+    fn a_failed_import_save_leaves_nothing_behind() {
+        let dir = temp_dir("rollback");
+        let store = Store::new(dir.clone());
+        let mut bad = caller("x", "X", &[]);
+        bad.id = "../escape".into();
+        assert!(store.save_new_macros(&[caller("top", "Top", &[]), caller("mid", "Mid", &[]), bad]).is_err());
+        assert!(store.load_macros().macros.is_empty(), "the macros written before the failure were removed");
+        let _ = fs::remove_dir_all(dir);
     }
 }

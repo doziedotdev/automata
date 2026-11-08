@@ -1,10 +1,13 @@
 <script lang="ts">
 	import {
 		MousePointerClick, Move, Hand, MousePointer2, ArrowDownUp, Keyboard, Type, ArrowDownToLine,
-		ArrowUpFromLine, Timer, Repeat, Route
+		ArrowUpFromLine, Timer, Repeat, Route, Workflow
 	} from '@lucide/svelte';
 	import type { Component } from 'svelte';
 	import type { Kind } from '$lib/types';
+	import { app } from '$lib/app.svelte';
+	import { validTargets } from '$lib/chain';
+	const canCall = $derived(!!app.current && validTargets(app.macros, app.current.id).length > 0);
 
 	interface Props {
 		anchor: DOMRect;
@@ -22,7 +25,11 @@
 		words: string;
 	}
 
+	// Flow comes first so Run macro sits near the top before anything has been used.
 	const ITEMS: Item[] = [
+		{ kind: 'call', label: 'Run macro', example: 'Run another saved macro', icon: Workflow, group: 'Flow', words: 'run macro call saved chain' },
+		{ kind: 'repeat', label: 'Loop', example: 'Repeat steps 3× or forever', icon: Repeat, group: 'Flow', words: 'repeat loop forever times' },
+		{ kind: 'wait', label: 'Wait', example: 'Wait 15 s, give or take', icon: Timer, group: 'Flow', words: 'wait delay sleep pause time' },
 		{ kind: 'click', label: 'Click', example: 'Left click 15× every 50 ms', icon: MousePointerClick, group: 'Mouse', words: 'click tap press mouse button double' },
 		{ kind: 'drag', label: 'Drag', example: 'Drag from one point to another', icon: Hand, group: 'Mouse', words: 'drag drop pull swipe' },
 		{ kind: 'move', label: 'Move', example: 'Move to a point, like a hand', icon: MousePointer2, group: 'Mouse', words: 'move cursor pointer aim look' },
@@ -33,23 +40,40 @@
 		{ kind: 'type', label: 'Type text', example: 'Type “hello” one key at a time', icon: Type, group: 'Keyboard', words: 'type text write string message' },
 		{ kind: 'key_down', label: 'Hold keys', example: 'Hold W to walk', icon: ArrowDownToLine, group: 'Keyboard', words: 'hold key down walk run sprint' },
 		{ kind: 'key_up', label: 'Release keys', example: 'Let go of held keys', icon: ArrowUpFromLine, group: 'Keyboard', words: 'release key up let go' },
-		{ kind: 'wait', label: 'Wait', example: 'Wait 15 s, give or take', icon: Timer, group: 'Flow', words: 'wait delay sleep pause time' },
-		{ kind: 'repeat', label: 'Loop', example: 'Repeat steps 3× or forever', icon: Repeat, group: 'Flow', words: 'repeat loop forever times' },
 		{ kind: 'path', label: 'Recorded movement', example: 'Comes from recording (Esc or F9 ends it)', icon: Route, group: 'Mouse', words: 'path record movement' }
 	];
+	/** How many step kinds the Most used group shows. */
+	const MOST_USED = 5;
 
 	let query = $state('');
 	let active = $state(0);
 	let input = $state<HTMLInputElement | null>(null);
 	let menu = $state<HTMLDivElement | null>(null);
 
+	// The kinds added most often move into Most used at the top, most used first; the
+	// rest keep their groups.
+	const ordered = $derived.by(() => {
+		const counts = app.addCounts;
+		const addable = ITEMS.filter((i) => i.kind !== 'path');
+		const top = addable
+			.filter((i) => (counts[i.kind] ?? 0) > 0)
+			.sort((a, b) => counts[b.kind]! - counts[a.kind]!)
+			.slice(0, MOST_USED);
+		return [...top.map((i) => ({ ...i, group: 'Most used' })), ...addable.filter((i) => !top.includes(i))];
+	});
 	const results = $derived(
-		ITEMS.filter((i) => i.kind !== 'path').filter((i) => {
+		ordered.filter((i) => {
 			const q = query.trim().toLowerCase();
 			return !q || i.label.toLowerCase().includes(q) || i.words.includes(q);
 		})
 	);
 	const groups = $derived([...new Set(results.map((r) => r.group))]);
+
+	function pick(kind: Kind) {
+		if (kind === 'call' && !canCall) return;
+		app.noteAdded(kind);
+		onpick(kind);
+	}
 
 	$effect(() => {
 		void query;
@@ -81,7 +105,7 @@
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
 			const r = results[active];
-			if (r) onpick(r.kind);
+			if (r) pick(r.kind);
 		} else if (e.key === 'Escape') {
 			onclose();
 		}
@@ -117,20 +141,21 @@
 				<button
 					id="add-{index}"
 					data-index={index}
+					disabled={item.kind === 'call' && !canCall}
 					class="item"
 					class:active={index === active}
 					role="option"
 					aria-selected={index === active}
 					onpointermove={() => (active = index)}
-					onclick={() => onpick(item.kind)}
+					onclick={() => pick(item.kind)}
 				>
 					<span class="icon"><item.icon size={16} strokeWidth={2} /></span>
 					<span class="label">{item.label}</span>
-					<span class="example">{item.example}</span>
+					<span class="example">{item.kind === 'call' && !canCall ? 'Make another macro first' : item.example}</span>
 				</button>
 			{/each}
 		{:else}
-			<p class="empty">No step called “{query}”. Try click, wait, press, type, drag or loop.</p>
+			<p class="empty">No step called “{query}”. Try click, wait, press, type, drag, loop or run macro.</p>
 		{/each}
 	</div>
 </div>

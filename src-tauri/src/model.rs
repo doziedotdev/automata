@@ -171,6 +171,11 @@ pub enum Action {
         #[serde(default)]
         steps: Vec<Step>,
     },
+    /// Run another saved macro by id, as if its Run button were pressed: its own
+    /// repeat count and speed, then on to the next step.
+    Call {
+        macro_id: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

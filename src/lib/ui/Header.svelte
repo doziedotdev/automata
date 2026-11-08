@@ -2,6 +2,7 @@
 	import { Play, Square, Pause, Undo2, Redo2, Rows3, Code, Infinity as InfinityIcon } from '@lucide/svelte';
 	import { app } from '$lib/app.svelte';
 	import { estimateMs } from '$lib/describe';
+	import { directCallees } from '$lib/chain';
 	import { formatDuration } from '$lib/format';
 	import NameInput from './NameInput.svelte';
 	import NumberField from './NumberField.svelte';
@@ -17,9 +18,9 @@
 	const recordKey = $derived(app.hotkeyFor('recordToggle')?.keys);
 	const hotkeyError = $derived(app.hotkeys.find((h) => h.action.type === 'macro' && h.action.id === m.id)?.error ?? null);
 	const estimate = $derived.by(() => {
-		const ms = estimateMs(m.steps);
-		if (ms === null) return 'loops until stopped';
-		const scaled = ms / (m.speed || 1);
+		const ms = estimateMs(m.steps, (id) => app.macros.find((x) => x.id === id), m.speed || 1);
+		if (ms === null) return directCallees(m.steps).some((id) => !app.macros.some((x) => x.id === id)) ? 'length unknown' : 'loops until stopped';
+		const scaled = ms;
 		if (scaled < 50) return 'instant';
 		// Round to what a person would say: 340 ms, 4.2 s, 20 s, 3 min.
 		const rounded = scaled < 1000 ? Math.round(scaled / 10) * 10 : scaled < 10_000 ? Math.round(scaled / 100) * 100 : scaled < 120_000 ? Math.round(scaled / 1000) * 1000 : Math.round(scaled / 60_000) * 60_000;

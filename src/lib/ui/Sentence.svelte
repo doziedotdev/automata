@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { app } from '$lib/app.svelte';
+	import { validTargets } from '$lib/chain';
 	import type { Curve, MouseButton, Step } from '$lib/types';
 	import { formatDuration, plural, textSegments } from '$lib/format';
 	import Keycaps from './Keycaps.svelte';
@@ -11,6 +12,8 @@
 	import TextField from './TextField.svelte';
 
 	let { step, expanded = false }: { step: Step; expanded?: boolean } = $props();
+	const targets = $derived(step.kind === 'call' && app.current ? validTargets(app.macros, app.current.id, step.id) : []);
+	const callee = $derived(step.kind === 'call' ? app.macros.find((m) => m.id === step.macro_id) : undefined);
 
 	const WHITESPACE = { Space: ' ', Enter: '\n', Tab: '\t' } as const;
 
@@ -197,6 +200,13 @@
 			<span>give or take</span>
 			<DurationField ms={step.jitter_ms} label="Random variation" onchange={(v) => set({ jitter_ms: v }, 'jitter')} />
 		{/if}
+	{:else if step.kind === 'call'}
+		<span>Run macro</span>
+		<Choice value={step.macro_id} label="Macro to run" options={[
+			...(!callee ? [{ value: step.macro_id, label: 'Deleted macro' }] : !targets.some((m) => m.id === callee.id) ? [{ value: callee.id, label: `“${callee.name}” (invalid chain)` }] : []),
+			...targets.map((m) => ({ value: m.id, label: `“${m.name}”` }))
+		]} onchange={(v) => { if (targets.some((m) => m.id === v)) set({ macro_id: v }); }} />
+		{#if callee?.repeat === 0}<span class="more">Until stopped; later steps will not run</span>{/if}
 	{:else if step.kind === 'repeat'}
 		<span>Repeat</span>
 		{#if step.times > 0}

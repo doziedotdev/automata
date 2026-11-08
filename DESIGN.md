@@ -324,7 +324,7 @@ One colour per step category, used in the ribbon, the library's mini punch strip
 - **Motion Thread** (#6fb4c8): move, drag, recorded path; also the stroke of drag and path proofs.
 - **Keys Thread** (#d2a879): key, key down, key up, type.
 - **Time Thread** (#8a8a85): wait; also the bar in wait proofs.
-- **Loop Thread** (#ebe7db, the ink colour): repeat.
+- **Loop Thread** (#ebe7db, the ink colour): repeat and Run macro, both flow steps.
 
 ### Neutral
 - **Indigo Cloth** (#12141f): the app ground behind the chain.
@@ -425,12 +425,13 @@ How keys are shown everywhere: in step sentences, buttons, the status-bar legend
 A pressboard panel with a punched edge.
 - **Corner Style:** 6px.
 - **Background:** Pressboard Card, Line border, card hairline shadow, minimum 52px tall.
-- **Hole column:** three 8px punch positions, 5px apart. The pattern encodes the step's category (mouse: top; motion: top and bottom; keys: middle; time: bottom; loop: all three). The column is also the drag handle.
+- **Hole column:** three 8px punch positions, 5px apart. The pattern encodes the step's category (mouse: top; motion: top and bottom; keys: middle; time: bottom; loop and Run macro: all three). The column is also the drag handle.
 - **Number:** two-digit, stamped in Ink 3 at label weight.
 - **Body:** the sentence, then an optional note in small Ink 3.
 - **Proof:** a 64 by 36 preview at right: a screen frame with an indigo target ring for clicks, a motion-thread stroke for drags and paths, a time-thread bar for waits.
 - **Tools:** on hover or focus the proof fades out and a cluster of icon buttons (add after, skip, duplicate, unloop, delete) fades in on a Card Hover tray.
 - **States:** hover steps to Card Hover; selected takes Card Selected with an indigo border; a selected single card expands its sentence to show hold, wander and timing variation; running adds a 3px double weld outline; skipped turns transparent with a dashed border and a struck-through, 60% sentence; dragging leaves a 35% ghost and draws a 2px indigo drop line with an 8px dot.
+- **Run macro:** the sentence reads Run macro “Name”, with the name as an underlined native choice token. The picker excludes cycles and chains deeper than eight macros. Deleted references say Deleted macro; forever targets explain that later steps will not run. During a call, the call card keeps the doubled weld outline and shuttle while a ground-colour count pill shows the innermost macro name and its pass (2/3 or 2/∞) in weld count type. No lacing is drawn around a call because its steps live in another saved macro.
 
 ### Lacing loop (signature)
 A Line Strong cord, 2px, drawn as an open bracket from under the loop card around its body. A pill on the cord carries the count (×3, or ∞) in count type on the ground colour. While the loop runs the cord and pill turn weld and the pill shows the current pass (2/3). A skipped loop dashes its cord. An "Add a step to this loop" dashed button closes each loop body.
@@ -455,7 +456,7 @@ Rows are a macro name at 600, a caption meta line ("8 steps · runs until stoppe
 
 ### Sheets, menus and toasts
 - **Sheets:** native modal dialogs, 560px default, 10px corners, Pressboard Card with pop shadow, 18px title, a Card Hover footer for actions; backdrop at 55% near-black; they rise 8px and scale from 98.5% over 220ms.
-- **Add menu:** a 360px popover with a search field, grouped kinds and a right-aligned example per kind; the active row is indigo tint with an indigo icon.
+- **Add menu:** a 360px popover with a search field, grouped kinds and a right-aligned example per kind; the active row is indigo tint with an indigo icon. Flow (Run macro, Loop, Wait) comes first. Once kinds have been added, a Most used group at the top holds the five added most often on this PC, most used first.
 - **Toasts:** centred above the status bar, Pressboard Card with pop shadow, a leading icon (woad for success, madder for error with a madder border), an optional indigo text action (Undo).
 - **Selection bar:** for multi-select, a floating toolbar (10px corners, pop shadow) centred at the bottom of the chain, with the selection count and quiet small buttons.
 

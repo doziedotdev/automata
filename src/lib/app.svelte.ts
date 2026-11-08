@@ -7,8 +7,9 @@ import { newId } from './id';
 import * as tree from './steps';
 import { formatClock, plural } from './format';
 import { checkName, type NameCheck } from './rename';
+import { deleteError, directCallees } from './chain';
 import type {
-	HotkeyStatus, Macro, Point, Progress, RecordOptions, RecordState, RecordingSummary,
+	HotkeyStatus, Kind, Macro, Point, Progress, RecordOptions, RecordState, RecordingSummary,
 	RunEnded, Settings, Step
 } from './types';
 
@@ -60,6 +61,8 @@ class AppState {
 	/** Selected step ids in the editor. */
 	selection = $state<string[]>([]);
 	settingsOpen = $state(false);
+	/** How often each step kind was added from the Add menu on this PC, for its Most used group. */
+	addCounts = $state<Partial<Record<Kind, number>>>({});
 
 	current = $derived(this.macros.find((m) => m.id === this.selectedId) ?? null);
 	running = $derived(this.progress !== null);
@@ -73,6 +76,7 @@ class AppState {
 	#dirty = new Set<string>();
 	#writing = new Map<string, Promise<void>>();
 	#pendingDeletes = new Map<string, ReturnType<typeof setTimeout>>();
+	#deleted = new Map<string, { m: Macro; index: number }>();
 	saveStatus = $state<'saved' | 'saving' | 'error'>('saved');
 	saveError = $state<string | null>(null);
 	#pickResolve: ((p: Point | null) => void) | null = null;
@@ -89,6 +93,7 @@ class AppState {
 		this.hotkeys = boot.hotkeys;
 		const last = typeof localStorage !== 'undefined' ? safeGet('automata.selected') : null;
 		this.select(this.macros.find((m) => m.id === last)?.id ?? this.macros[0]?.id ?? null);
+		this.addCounts = readCounts(typeof localStorage !== 'undefined' ? safeGet('automata.addCounts') : null);
 
 		await Promise.all([
 			on('run:started', (p) => (this.progress = p)),
@@ -174,13 +179,16 @@ class AppState {
 	deleteMacro(id: string) {
 		const index = this.macros.findIndex((m) => m.id === id);
 		if (index < 0) return;
+		const blocked = deleteError(this.macros, id);
+		if (blocked) return this.toast(blocked, 'error');
 		const [m] = this.macros.splice(index, 1);
+		this.#deleted.set(id, { m, index });
 		if (this.selectedId === id) this.select(this.macros[Math.min(index, this.macros.length - 1)]?.id ?? null);
 		this.#dirty.delete(id);
 		clearTimeout(this.#saveTimers.get(id));
 		const timer = setTimeout(() => {
 			this.#pendingDeletes.delete(id);
-			void api.deleteMacro(id).catch((e) => this.toast(String(e), 'error'));
+			void this.#deleteSaved(m, index);
 		}, 6000);
 		this.#pendingDeletes.set(id, timer);
 		this.toast(`Deleted “${m.name}”`, 'info', {
@@ -188,20 +196,35 @@ class AppState {
 			run: () => {
 				clearTimeout(timer);
 				this.#pendingDeletes.delete(id);
+				this.#deleted.delete(id);
 				this.macros.splice(index, 0, m);
 				this.select(m.id);
 			}
 		});
 	}
 
+	async #deleteSaved(m: Macro, index: number) {
+		try {
+			await this.#writing.get(m.id);
+			await api.deleteMacro(m.id);
+		} catch (e) {
+			if (!this.macros.some((x) => x.id === m.id)) this.macros.splice(Math.min(index, this.macros.length), 0, m);
+			this.toast(String(e), 'error');
+		}
+		this.#deleted.delete(m.id);
+	}
+
 	async importMacro() {
 		try {
 			const path = await chooseImportPath();
 			if (!path) return;
-			const m = await api.importMacro(path);
-			this.macros.push(m);
+			const imported = await api.importMacro(path);
+			const [m] = imported;
+			if (!m) throw new Error('The file contains no macros.');
+			this.macros.push(...imported);
 			this.select(m.id);
-			this.toast(`Imported “${m.name}”`, 'success');
+			const n = imported.length - 1;
+			this.toast(`Imported “${m.name}”${n ? ` and the ${plural(n, 'macro')} it runs` : ''}`, 'success');
 		} catch (e) {
 			this.toast(String(e), 'error');
 		}
@@ -214,6 +237,7 @@ class AppState {
 		try {
 			const path = await chooseExportPath(m.name);
 			if (!path) return;
+			await this.saveAll();
 			await api.exportMacro(path, $state.snapshot(m) as Macro);
 			this.toast(`Exported “${m.name}”. Share the file; it opens with Import.`, 'success');
 		} catch (e) {
@@ -317,7 +341,9 @@ class AppState {
 			},
 			(e) => {
 				this.#dirty.add(id);
-				this.saveError = `Could not save “${m.name}”: ${e}`;
+				const message = `Could not save “${m.name}”: ${e}`;
+				if (this.saveError !== message) this.toast(message, 'error');
+				this.saveError = message;
 				setTimeout(() => this.#dirty.has(id) && void this.#write(id), SAVE_RETRY_MS);
 			}
 		);
@@ -332,21 +358,40 @@ class AppState {
 		this.saveStatus = this.saveError ? 'error' : this.#dirty.size || this.#writing.size ? 'saving' : 'saved';
 	}
 
-	/** Save now whatever is pending, including deletes waiting out their undo. */
+	/** Save now whatever is pending, then carry out deletes waiting out their undo. */
 	async flush() {
+		await this.saveAll();
 		for (const [id, timer] of this.#pendingDeletes) {
 			clearTimeout(timer);
 			this.#pendingDeletes.delete(id);
-			await api.deleteMacro(id).catch(() => {});
+			const deleted = this.#deleted.get(id);
+			if (deleted) await this.#deleteSaved(deleted.m, deleted.index);
 		}
-		await Promise.all([...this.#dirty].map((id) => this.#write(id)));
+	}
+
+	/**
+	 * Save every unsaved edit, called macros before the macros that run them, because
+	 * the backend refuses a Run macro step whose macro is not saved yet. Pending deletes
+	 * keep their undo.
+	 */
+	async saveAll() {
+		const visited = new Set<string>();
+		const save = async (id: string): Promise<void> => {
+			if (visited.has(id)) return;
+			visited.add(id);
+			const m = this.macros.find((x) => x.id === id);
+			if (m) for (const target of directCallees(m.steps)) await save(target);
+			if (this.#dirty.has(id)) await this.#write(id);
+		};
+		for (const id of this.#dirty) await save(id);
 		await Promise.all([...this.#writing.values()].map((p) => p.catch(() => {})));
+		if (this.#dirty.size) throw new Error(this.saveError ?? 'Some macros have not been saved yet.');
 	}
 
 	retrySaves() {
 		this.saveError = null;
 		for (const m of this.macros) this.#dirty.add(m.id);
-		void this.flush();
+		void this.flush().catch((e) => this.toast(String(e), 'error'));
 	}
 
 	// --- running ----------------------------------------------------------------------
@@ -355,7 +400,10 @@ class AppState {
 		const m = this.current;
 		if (!m || this.running || this.recording) return;
 		if (!tree.count(m.steps)) return this.toast('Add a step first: press A, or Record.', 'info');
-		await api.runMacro($state.snapshot(m) as Macro, countdown && this.settings.countdownSecs > 0);
+		try {
+			await this.saveAll();
+			await api.runMacro($state.snapshot(m) as Macro, countdown && this.settings.countdownSecs > 0);
+		} catch (e) { this.toast(String(e), 'error'); }
 	}
 
 	stop() {
@@ -408,6 +456,11 @@ class AppState {
 		this.editSteps((s) => tree.insertAfter(s, anchor, steps));
 		this.selection = steps.map((s) => s.id);
 		this.toast(`Inserted ${plural(steps.length, 'step')} from the recording`, 'success');
+	}
+
+	noteAdded(kind: Kind) {
+		this.addCounts[kind] = (this.addCounts[kind] ?? 0) + 1;
+		safeSet('automata.addCounts', JSON.stringify(this.addCounts));
 	}
 
 	discardRecording() {
@@ -469,6 +522,17 @@ function uniqueName(base: string, macros: Macro[]): string {
 	const names = new Set(macros.map((m) => m.name.trim().toLowerCase()));
 	if (!names.has(base.trim().toLowerCase())) return base;
 	for (let i = 2; ; i++) if (!names.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
+}
+
+/** Stored add counts, ignoring anything that is not a plain count. */
+function readCounts(raw: string | null): Partial<Record<Kind, number>> {
+	try {
+		const parsed: unknown = JSON.parse(raw ?? '{}');
+		if (!parsed || typeof parsed !== 'object') return {};
+		return Object.fromEntries(Object.entries(parsed).filter(([, n]) => Number.isFinite(n) && (n as number) > 0)) as Partial<Record<Kind, number>>;
+	} catch {
+		return {};
+	}
 }
 
 function safeGet(key: string): string | null {

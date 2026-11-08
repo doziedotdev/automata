@@ -1,4 +1,5 @@
 mod capture;
+mod chain;
 mod coalesce;
 mod engine;
 mod input;
@@ -237,16 +238,26 @@ fn on_hotkey(h: &AppHandle, action: HotkeyAction) {
 // ---------------------------------------------------------------------------------------
 // Runs
 
+/// Every macro `m` runs, checked against the saved library (`m` itself as given).
+fn callees(app: &App, m: &Macro) -> Result<Vec<Macro>, String> {
+    let cache = app.macros.lock().unwrap();
+    chain::resolve(m, |id| cache.get(id).cloned())
+}
+
 fn start_run(h: &AppHandle, m: Macro, countdown_ms: u32) {
     let app = h.state::<App>();
     if !matches!(*app.recording.lock().unwrap(), RecordPhase::Idle) {
         notice(h, "error", "Stop recording before running a macro.");
         return;
     }
+    let library = match callees(&app, &m) {
+        Ok(found) => found.into_iter().map(|c| (c.id.clone(), c)).collect(),
+        Err(e) => return notice(h, "error", e),
+    };
     if app.engine.running_macro().is_none() {
         *app.started.lock().unwrap() = Some(m.clone());
     }
-    if let Err(e) = app.engine.start(m, countdown_ms) {
+    if let Err(e) = app.engine.start(m, library, countdown_ms) {
         notice(h, "error", e);
     }
 }
@@ -362,6 +373,7 @@ async fn save_macro(h: AppHandle, m: Macro) -> Result<(), String> {
         Some("") | None => None,
         Some(k) => Some(keys::canonical_combo(k)?),
     };
+    callees(&app, &m)?;
     app.store.save_macro(&m)?;
     let hotkey_changed = {
         let mut cache = app.macros.lock().unwrap();
@@ -379,6 +391,12 @@ async fn save_macro(h: AppHandle, m: Macro) -> Result<(), String> {
 #[tauri::command]
 async fn delete_macro(h: AppHandle, id: String) -> Result<(), String> {
     let app = h.state::<App>();
+    {
+        let cache = app.macros.lock().unwrap();
+        if let Some(err) = cache.get(&id).and_then(|m| chain::delete_blocked(&id, &m.name, cache.values())) {
+            return Err(err);
+        }
+    }
     app.store.delete_macro(&id)?;
     let had_hotkey = app.macros.lock().unwrap().remove(&id).is_some_and(|m| m.hotkey.is_some());
     if had_hotkey {
@@ -478,18 +496,37 @@ async fn save_settings(h: AppHandle, settings: Settings) -> Result<Vec<HotkeySta
     Ok(if hotkeys_changed { refresh_hotkeys(&h) } else { app.hotkeys.lock().unwrap().clone() })
 }
 
+/// Exports the macro with every macro it runs, as last saved, so the file works on
+/// another PC.
 #[tauri::command]
-async fn export_macro(path: String, m: Macro) -> Result<(), String> {
-    store::export_macro(std::path::Path::new(&path), &m)
+async fn export_macro(h: AppHandle, path: String, m: Macro) -> Result<(), String> {
+    let found = callees(&h.state::<App>(), &m)?;
+    store::export_macro(std::path::Path::new(&path), &m, found)
 }
 
+/// Imports a shared macro and the macros it runs; the shared one comes first. Names that
+/// clash with the library get a number, as new macros do.
 #[tauri::command]
-async fn import_macro(h: AppHandle, path: String) -> Result<Macro, String> {
-    let m = store::import_macro(std::path::Path::new(&path), now_ms())?;
+async fn import_macro(h: AppHandle, path: String) -> Result<Vec<Macro>, String> {
+    let mut imported = store::import_macros(std::path::Path::new(&path), now_ms())?;
     let app = h.state::<App>();
-    app.store.save_macro(&m)?;
-    app.macros.lock().unwrap().insert(m.id.clone(), m.clone());
-    Ok(m)
+    let mut taken: Vec<String> = app.macros.lock().unwrap().values().map(|m| m.name.trim().to_lowercase()).collect();
+    for m in &mut imported {
+        m.name = unique_name(m.name.trim(), &taken);
+        taken.push(m.name.to_lowercase());
+    }
+    app.store.save_new_macros(&imported)?;
+    app.macros.lock().unwrap().extend(imported.iter().map(|m| (m.id.clone(), m.clone())));
+    Ok(imported)
+}
+
+/// `base`, or `base 2`, `base 3`… whichever is free, ignoring case (the editor's rule).
+fn unique_name(base: &str, taken: &[String]) -> String {
+    let free = |n: &str| !taken.iter().any(|t| t == &n.to_lowercase());
+    if free(base) {
+        return base.to_string();
+    }
+    (2..).map(|i| format!("{base} {i}")).find(|n| free(n)).unwrap_or_default()
 }
 
 #[tauri::command]

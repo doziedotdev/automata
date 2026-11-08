@@ -5,17 +5,22 @@
 //! mouse buttons) is released however the run ends, so a stopped drag never leaves a
 //! button stuck.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
+use crate::chain;
 use crate::input::CharKeys;
 use crate::keys::{self, Key};
 use crate::model::{Action, Curve, Macro, MouseButton, Point, Sample, Step};
 use crate::motion;
 use crate::timing::{Cancelled, Clock, Controls, HighResTimer};
+
+/// The macros a run may call, by id, resolved and checked before the run starts.
+pub type Library = HashMap<String, Macro>;
 
 /// Where synthetic input goes. The real one is `SystemInput`; tests use a recorder.
 pub trait Sink: Send + Sync {
@@ -93,6 +98,18 @@ pub struct LoopFrame {
     pub times: u32,
 }
 
+/// A Run macro step in progress: `id` is that step in its caller, outermost call first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallFrame {
+    pub id: String,
+    pub macro_id: String,
+    pub macro_name: String,
+    pub cycle: u32,
+    /// 0 means forever.
+    pub cycles: u32,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
@@ -100,8 +117,12 @@ pub struct Progress {
     pub macro_name: String,
     pub phase: Phase,
     pub countdown_ms: u32,
+    /// The innermost step running, which belongs to the deepest macro in `calls`.
     pub step_id: Option<String>,
     pub loops: Vec<LoopFrame>,
+    /// Macros being run by Run macro steps, outermost first; empty in the macro itself.
+    pub calls: Vec<CallFrame>,
+    /// Passes of the macro that was started, not of a called one.
     pub cycle: u32,
     /// 0 means forever.
     pub cycles: u32,
@@ -174,7 +195,9 @@ impl Engine {
         Some(paused)
     }
 
-    pub fn start(&self, m: Macro, countdown_ms: u32) -> Result<(), String> {
+    /// Run `m`. `library` holds every macro it calls (see `chain::resolve`); a Run macro
+    /// step whose macro is not in it ends the run with an error.
+    pub fn start(&self, m: Macro, library: Library, countdown_ms: u32) -> Result<(), String> {
         let controls = Arc::new(Controls::default());
         {
             let mut cur = self.current.lock().unwrap();
@@ -213,7 +236,8 @@ impl Engine {
                     progress: progress.clone(),
                     paused_ms,
                     offset_ms: 0,
-                    speed: if m.speed.is_finite() && m.speed > 0.0 { m.speed.clamp(0.05, 50.0) } else { 1.0 },
+                    speed: clamp_speed(m.speed),
+                    library: Arc::new(library),
                     held_buttons: Vec::new(),
                     held_keys: Vec::new(),
                     repeat_at: None,
@@ -295,7 +319,9 @@ struct Runner {
     paused_ms: Arc<AtomicU64>,
     /// Wall time spent in the countdown, which "elapsed" leaves out.
     offset_ms: u64,
+    /// Speed of the macro whose steps are running; a called macro runs at its own.
     speed: f64,
+    library: Arc<Library>,
     held_buttons: Vec<MouseButton>,
     held_keys: Vec<Key>,
     /// When held keys are next re-sent (key repeat); `None` while nothing is held.
@@ -330,20 +356,58 @@ impl Runner {
             p.countdown_ms = 0;
             p.warning = warning;
         }
+        self.passes(m, |p, pass| p.cycle = pass)
+    }
+
+    /// Run `m`'s steps `m.repeat` times (0: until stopped), reporting each pass.
+    fn passes(&mut self, m: &Macro, report: fn(&mut Progress, u32)) -> Result<(), Halt> {
         if !has_enabled(&m.steps) {
             return Ok(());
         }
-        let mut cycle = 0u32;
+        let mut pass = 0u32;
         loop {
-            cycle += 1;
+            pass += 1;
             let began = self.clock.now();
-            self.progress.lock().unwrap().cycle = cycle;
+            report(&mut self.progress.lock().unwrap(), pass);
             self.run_steps(&m.steps)?;
-            if m.repeat != 0 && cycle >= m.repeat {
+            if m.repeat != 0 && pass >= m.repeat {
                 return Ok(());
             }
             self.wait_until(began + MIN_LOOP_PERIOD)?;
         }
+    }
+
+    /// A Run macro step: the called macro runs as it does on its own (its repeat count
+    /// and speed), then the caller carries on. Held keys and buttons, pause and stop
+    /// carry through because it is the same run.
+    fn call(&mut self, id: &str, macro_id: &str) -> Result<(), Halt> {
+        let library = self.library.clone();
+        let Some(callee) = library.get(macro_id) else {
+            return Err(Halt::Invalid("Stopped: a Run macro step points at a macro that no longer exists.".into()));
+        };
+        {
+            let mut p = self.progress.lock().unwrap();
+            // The macro started is one level; refuse before recursing past the limit.
+            if p.calls.len() + 1 >= chain::MAX_DEPTH {
+                return Err(Halt::Invalid(format!("Stopped: macros can run other macros at most {} deep.", chain::MAX_DEPTH)));
+            }
+            p.calls.push(CallFrame {
+                id: id.to_string(),
+                macro_id: callee.id.clone(),
+                macro_name: callee.name.clone(),
+                cycle: 0,
+                cycles: callee.repeat,
+            });
+        }
+        let caller_speed = std::mem::replace(&mut self.speed, clamp_speed(callee.speed));
+        let result = self.passes(callee, |p, pass| {
+            if let Some(f) = p.calls.last_mut() {
+                f.cycle = pass;
+            }
+        });
+        self.speed = caller_speed;
+        self.progress.lock().unwrap().calls.pop();
+        result
     }
 
     fn scaled(&self, ms: u32) -> Duration {
@@ -629,6 +693,7 @@ impl Runner {
                 self.progress.lock().unwrap().loops.pop();
                 result?;
             }
+            Action::Call { macro_id } => self.call(id, macro_id)?,
         }
         Ok(())
     }
@@ -691,6 +756,14 @@ impl Runner {
             }
         }
         Ok(())
+    }
+}
+
+fn clamp_speed(speed: f64) -> f64 {
+    if speed.is_finite() && speed > 0.0 {
+        speed.clamp(0.05, 50.0)
+    } else {
+        1.0
     }
 }
 
@@ -783,22 +856,110 @@ mod tests {
 
     /// Runs a macro to completion and returns the log plus how it ended.
     fn run_with(m: Macro, guard: Guard, stop_after: Option<Duration>) -> (Arc<Log>, RunEnded) {
+        let (log, end, _) = run_in(m, Vec::new(), guard, stop_after);
+        (log, end)
+    }
+
+    /// Runs a macro that may call the `library` macros; also returns every progress tick.
+    fn run_in(m: Macro, library: Vec<Macro>, guard: Guard, stop_after: Option<Duration>) -> (Arc<Log>, RunEnded, Vec<Progress>) {
         let log = Arc::new(Log::default());
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
-        let emit: Emit = Arc::new(move |e| {
-            if let EngineEvent::Ended(end) = e {
-                tx.lock().unwrap().send(end).unwrap();
-            }
+        let ticks = Arc::new(Mutex::new(Vec::new()));
+        let seen = ticks.clone();
+        let emit: Emit = Arc::new(move |e| match e {
+            EngineEvent::Ended(end) => tx.lock().unwrap().send(end).unwrap(),
+            EngineEvent::Progress(p) => seen.lock().unwrap().push(p),
+            EngineEvent::Started(_) => {}
         });
         let engine = Engine::new(log.clone(), guard, emit);
-        engine.start(m, 0).unwrap();
+        engine.start(m, library.into_iter().map(|c| (c.id.clone(), c)).collect(), 0).unwrap();
         if let Some(d) = stop_after {
             std::thread::sleep(d);
             engine.stop();
         }
         let end = rx.recv_timeout(Duration::from_secs(10)).expect("run ended");
-        (log, end)
+        let ticks = ticks.lock().unwrap().clone();
+        (log, end, ticks)
+    }
+
+    fn named(id: &str, steps: Vec<Step>, repeat: u32) -> Macro {
+        Macro { id: id.into(), name: id.to_uppercase(), steps, repeat, speed: 1.0, hotkey: None, created: 0, updated: 0 }
+    }
+
+    fn call(id: &str) -> Step {
+        step(Action::Call { macro_id: id.into() })
+    }
+
+    fn key(keys: &str) -> Action {
+        Action::Key { keys: keys.into(), count: 1, interval_ms: 0, hold_ms: 0 }
+    }
+
+    #[test]
+    fn called_macros_run_in_order_with_their_own_repeat_counts() {
+        // A presses A, runs B, presses D. B runs twice: press B, then run C (press C).
+        let c = named("c", vec![step(key("C"))], 1);
+        let b = named("b", vec![step(key("B")), call("c")], 2);
+        let a = named("a", vec![step(key("A")), call("b"), step(key("D"))], 1);
+        let (log, end, _) = run_in(a, vec![b, c], Guard::none(), None);
+        assert_eq!(end.reason, EndReason::Finished);
+        assert_eq!(end.cycles, 1, "cycles count the started macro's passes only");
+        let downs: Vec<u16> = log.evs().iter().filter_map(|e| if let Ev::Key(vk, true) = e { Some(*vk) } else { None }).collect();
+        assert_eq!(downs, vec![0x41, 0x42, 0x43, 0x42, 0x43, 0x44]);
+    }
+
+    #[test]
+    fn progress_names_the_called_macro_and_its_pass() {
+        let b = named("b", vec![step(Action::Wait { ms: 150, jitter_ms: 0 })], 2);
+        let a = named("a", vec![call("b")], 1);
+        let call_id = a.steps[0].id.clone();
+        let (_, end, ticks) = run_in(a, vec![b.clone()], Guard::none(), None);
+        assert_eq!(end.reason, EndReason::Finished);
+        let inside: Vec<&Progress> = ticks.iter().filter(|p| !p.calls.is_empty()).collect();
+        assert!(!inside.is_empty(), "no tick inside the call");
+        let f = &inside[0].calls[0];
+        assert_eq!((f.id.as_str(), f.macro_id.as_str(), f.macro_name.as_str(), f.cycles), (call_id.as_str(), "b", "B", 2));
+        assert_eq!(inside[0].step_id.as_deref(), Some(b.steps[0].id.as_str()), "the step is the callee's");
+        assert!(inside.iter().any(|p| p.calls[0].cycle == 2), "the callee's second pass is reported");
+    }
+
+    #[test]
+    fn stopping_inside_a_called_macro_releases_what_it_holds() {
+        let b = named("b", vec![step(Action::KeyDown { keys: "W".into() }), step(Action::Wait { ms: 10_000, jitter_ms: 0 })], 1);
+        let a = named("a", vec![call("b"), step(key("Z"))], 1);
+        let begin = Instant::now();
+        let (log, end, _) = run_in(a, vec![b], Guard::none(), Some(Duration::from_millis(60)));
+        assert_eq!(end.reason, EndReason::Stopped);
+        assert!(begin.elapsed() < Duration::from_millis(500), "stop is prompt");
+        let evs = log.evs();
+        assert_eq!(evs.last(), Some(&Ev::Key(0x57, false)), "W released: {evs:?}");
+        assert!(!evs.contains(&Ev::Key(0x5A, true)), "the caller did not carry on");
+    }
+
+    #[test]
+    fn a_called_macro_runs_at_its_own_speed() {
+        let mut b = named("b", vec![step(Action::Wait { ms: 200, jitter_ms: 0 })], 1);
+        b.speed = 4.0;
+        let mut a = named("a", vec![call("b"), step(Action::Wait { ms: 100, jitter_ms: 0 })], 1);
+        a.speed = 1.0;
+        let begin = Instant::now();
+        let _ = run_in(a, vec![b], Guard::none(), None);
+        // 200 ms at 4x plus the caller's own 100 ms at 1x.
+        let took = begin.elapsed();
+        assert!(took >= Duration::from_millis(150) && took < Duration::from_millis(260), "{took:?}");
+    }
+
+    #[test]
+    fn a_missing_or_runaway_call_ends_the_run_with_an_error() {
+        let (_, end, _) = run_in(named("a", vec![call("gone")], 1), vec![], Guard::none(), None);
+        assert_eq!(end.reason, EndReason::Error);
+        assert!(end.message.unwrap().contains("no longer exists"));
+
+        // An unchecked library with a cycle stops at the depth limit instead of overflowing.
+        let loopy = named("b", vec![call("b")], 1);
+        let (_, end, _) = run_in(named("a", vec![call("b")], 1), vec![loopy], Guard::none(), None);
+        assert_eq!(end.reason, EndReason::Error);
+        assert!(end.message.unwrap().contains("deep"));
     }
 
     #[test]
@@ -985,8 +1146,8 @@ mod tests {
     #[test]
     fn a_second_run_is_refused_while_one_is_active() {
         let engine = Engine::new(Arc::new(Log::default()), Guard::none(), Arc::new(|_| {}));
-        engine.start(mac(vec![step(Action::Wait { ms: 500, jitter_ms: 0 })]), 0).unwrap();
-        assert!(engine.start(mac(vec![]), 0).is_err());
+        engine.start(mac(vec![step(Action::Wait { ms: 500, jitter_ms: 0 })]), Library::new(), 0).unwrap();
+        assert!(engine.start(mac(vec![]), Library::new(), 0).is_err());
         engine.stop();
     }
 }

@@ -29,7 +29,7 @@ Automata turns repetitive mouse and keyboard work into small programs you can re
 
 Not a fixed-rate autoclicker. Three things together:
 
-1. **Programmable.** Clicks, waits, moves, drags, scrolls, key presses, typed text and nested loops, editable as blocks or as a plain-text script that stays in sync.
+1. **Programmable.** Clicks, waits, moves, drags, scrolls, key presses, typed text, nested loops and references to other saved macros, editable as blocks or as a plain-text script that stays in sync. Called macros keep their own run count and speed; shared files carry their dependencies.
 2. **Recorded actions become editable steps.** A recording is converted into clicks, drags, combos, typed text and waits you can read and change, not an opaque blob.
 3. **Game-grade fidelity.** Keys replay as hardware scan codes; mouse motion records and replays as raw relative motion when the cursor is captured by a game.
 

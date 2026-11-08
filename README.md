@@ -14,6 +14,7 @@ repeat forever {
 ## What it does
 
 - **Steps you can read.** Click, double click, hold and release buttons, move (instantly, smoothly, or curved like a hand), drag, scroll, press keys and combos, hold keys, type text, wait (exact, ± random, or a range), and loops, nested as deep as you like.
+- **Macros of macros.** Add a Run macro step to reuse a saved macro by reference. It uses its own run count and speed, then the caller continues. Wrap the step in a loop to run it several times. Calls cannot form cycles or go more than eight macros deep, including the started macro. A macro set to run forever never returns to later steps. Pause, stop and Esc work inside calls too.
 - **Record and get editable steps back.** Press **F9**, do the task, press **Esc** or **F9** to end it. The recording comes back as clicks, drags, key combos, typed text and waits, not an opaque blob. You choose whether to keep mouse movement, keep pauses, and merge typing into text, with a live preview.
 - **Write it as text.** The Script view (Ctrl+E) is the same macro in plain language; `click 15x wait 15 secs click 15x` is a valid program. Copy steps in the chain (Ctrl+C) to get text; paste text (Ctrl+V) to get steps.
 - **Game-grade input.** Keys are sent as hardware scan codes. Mouse movement is recorded as raw device motion when a game has captured the cursor, and replayed the same way.
@@ -21,7 +22,7 @@ repeat forever {
 - **A run bar that stays out of the way.** A small always-on-top bar shows the current step and the stop key. It never takes focus, and clicks pass through it.
 - **Safety rails.** A countdown before runs started from the window; a run stops itself rather than click Automata's own window or type into it; a warning when the target app runs as administrator (Windows blocks input to those).
 - **Rename in place.** Right-click a macro (or use its ⋯ menu) and choose Rename, double-click its name, or press **F2**. Enter saves, Esc cancels. Names are trimmed, cannot be empty and cannot repeat another macro's name (any letter case). Hotkeys and the open macro follow the rename.
-- **Shareable.** Export a macro to a `.automata.json` file; anyone with Automata can import it.
+- **Shareable.** Export a macro to a `.automata.json` file that also carries every macro it runs. A file that carries other macros needs Automata 0.2 or later to import; older versions say it was made with a newer version. Imported macros get fresh ids and unique names.
 
 ## Keyboard
 
@@ -46,11 +47,14 @@ keydown shift · keyup shift
 type "text" [every 30ms]
 wait 15s · wait 2s ±300ms · wait 1-3s
 repeat 3x { … } · repeat forever { … }
+run "Macro name"         also accepts run macro "Macro name"
 skip <step>              keep a step but don't run it
 // note                  after a step, becomes its note
 ```
 
 Statements end at a new line, a `;` or `,`, or where the next command starts. Durations need a unit (`ms`, `s`, `m`). A repeated click or press with no interval runs at 100 ms; write `every 0ms` for as fast as possible.
+
+Run names match saved macros without regard to letter case. Renames keep the reference intact. Unknown names are errors; a deleted reference prints as `[Deleted macro: id]` so it cannot silently become another step. A macro used by another macro cannot be deleted until those Run macro steps are removed, even when skipped or inside a skipped loop.
 
 ## Notes
 

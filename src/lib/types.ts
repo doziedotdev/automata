@@ -43,6 +43,7 @@ export type Action =
 	| { kind: 'key_up'; keys: string }
 	| { kind: 'type'; text: string; delay_ms: number }
 	| { kind: 'wait'; ms: number; jitter_ms: number }
+	| { kind: 'call'; macro_id: string }
 	| { kind: 'repeat'; times: number; steps: Step[] };
 
 export type Kind = Action['kind'];
@@ -100,6 +101,14 @@ export interface LoopFrame {
 	times: number;
 }
 
+export interface CallFrame {
+	id: string;
+	macroId: string;
+	macroName: string;
+	cycle: number;
+	cycles: number;
+}
+
 export interface Progress {
 	macroId: string;
 	macroName: string;
@@ -107,6 +116,7 @@ export interface Progress {
 	countdownMs: number;
 	stepId: string | null;
 	loops: LoopFrame[];
+	calls: CallFrame[];
 	cycle: number;
 	cycles: number;
 	elapsedMs: number;

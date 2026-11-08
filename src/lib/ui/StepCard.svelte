@@ -13,7 +13,8 @@
 	let { step, ctx }: { step: Step; ctx: ChainContext } = $props();
 
 	const selected = $derived(app.selection.includes(step.id));
-	const running = $derived(app.progress?.stepId === step.id);
+	const running = $derived(app.progress?.macroId === app.current?.id && (app.progress?.calls[0]?.id ?? app.progress?.stepId) === step.id);
+	const call = $derived(running && step.kind === 'call' ? app.progress?.calls.at(-1) : undefined);
 	const frame = $derived(step.kind === 'repeat' ? app.progress?.loops.find((f) => f.id === step.id) : undefined);
 	const expanded = $derived(selected && app.selection.length === 1);
 	const n = $derived(ctx.number(step.id));
@@ -31,7 +32,7 @@
 	role="option"
 	tabindex="-1"
 	aria-selected={selected}
-	aria-label="Step {n}: {describe(step)}{step.enabled ? '' : ' (skipped)'}"
+	aria-label="Step {n}: {describe(step, (id) => app.macros.find((m) => m.id === id))}{step.enabled ? '' : ' (skipped)'}"
 	onpointerdown={(e) => ctx.pointerDown(e, step)}
 >
 	<button class="grip" data-grip tabindex="-1" aria-label="Drag to move step {n}" onpointerdown={(e) => ctx.gripDown(e, step)}>
@@ -40,6 +41,7 @@
 	<span class="num">{String(n).padStart(2, '0')}</span>
 	<div class="body">
 		<Sentence {step} {expanded} />
+		{#if call}<span class="call-count">Inside “{call.macroName}” · {call.cycle}/{call.cycles || '∞'}</span>{/if}
 		{#if step.note}<p class="note">{step.note}</p>{/if}
 	</div>
 	<div class="proof"><Proof {step} /></div>
@@ -80,6 +82,15 @@
 {/if}
 
 <style>
+	.call-count {
+		display: inline-block;
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--ground);
+		color: var(--weld);
+		font-size: 12px;
+		font-weight: 700;
+	}
 	.step {
 		position: relative;
 		display: grid;

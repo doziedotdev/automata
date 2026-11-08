@@ -2,8 +2,9 @@
 // during design work). It is deliberately simple but drives every UI state: runs with
 // progress, countdowns, recordings, point picking and notices.
 
-import type { Bootstrap, Macro, Point, Progress, RecordOptions, Settings, Step } from './types';
-import { order, walk } from './steps';
+import type { Bootstrap, CallFrame, LoopFrame, Macro, Point, Progress, RecordOptions, Settings, Step } from './types';
+import { cloneStep } from './steps';
+import { chainError, deleteError, directCallees } from './chain';
 import { newId } from './id';
 
 type Handler = (payload: unknown) => void;
@@ -96,21 +97,38 @@ function stopRun(reason: 'finished' | 'stopped', p: Progress) {
 let current: Progress | null = null;
 let started: Macro | null = null;
 
+type PreviewFrame = { stepId: string | null; calls: CallFrame[]; loops: LoopFrame[] };
+function* previewSteps(steps: Step[], calls: CallFrame[] = [], loops: LoopFrame[] = []): Generator<PreviewFrame> {
+	for (const step of steps) {
+		if (!step.enabled) continue;
+		if (step.kind === 'repeat') {
+			for (let iteration = 1; !step.times || iteration <= step.times; iteration++) {
+				yield { stepId: step.id, calls, loops };
+				yield* previewSteps(step.steps, calls, [...loops, { id: step.id, iteration, times: step.times }]);
+			}
+		} else if (step.kind === 'call') {
+			const callee = library.find((m) => m.id === step.macro_id)!;
+			for (let cycle = 1; !callee.repeat || cycle <= callee.repeat; cycle++) {
+				const frames = [...calls, { id: step.id, macroId: callee.id, macroName: callee.name, cycle, cycles: callee.repeat }];
+				yield { stepId: null, calls: frames, loops };
+				yield* previewSteps(callee.steps, frames, loops);
+			}
+		} else yield { stepId: step.id, calls, loops };
+	}
+}
+
 function startRun(m: Macro, countdown: boolean) {
-	// Like the engine: loops are entered, not "run", and skipped steps are never current.
-	const ids: string[] = [];
-	walk(m.steps, (st) => {
-		if (st.kind !== 'repeat' && st.enabled) ids.push(st.id);
-	});
+	const error = chainError([...library.filter((x) => x.id !== m.id), m]);
+	if (error) { emit('notice', { kind: 'error', message: error }); return; }
+	let frames = previewSteps(m.steps);
 	const p: Progress = {
 		macroId: m.id, macroName: m.name, phase: countdown ? 'countdown' : 'running', countdownMs: countdown ? settings.countdownSecs * 1000 : 0,
-		stepId: null, loops: [], cycle: 1, cycles: m.repeat, elapsedMs: 0, actions: 0, warning: null
+		stepId: null, loops: [], calls: [], cycle: 1, cycles: m.repeat, elapsedMs: 0, actions: 0, warning: null
 	};
 	current = p;
 	started = m;
 	paused = false;
 	emit('run:started', { ...p });
-	let i = 0;
 	let tick = 0;
 	timer = setInterval(() => {
 		if (paused) {
@@ -124,23 +142,24 @@ function startRun(m: Macro, countdown: boolean) {
 			return;
 		}
 		p.elapsedMs += 100;
-		if (++tick % 6 === 0) {
-			i++;
-			if (i >= ids.length) {
-				i = 0;
+		if (tick++ % 6 === 0) {
+			let next = frames.next();
+			if (next.done) {
 				if (m.repeat !== 0 && p.cycle >= m.repeat) return stopRun('finished', p);
 				p.cycle++;
+				frames = previewSteps(m.steps);
+				next = frames.next();
 			}
+			if (!next.done) Object.assign(p, next.value);
+			p.actions++;
 		}
-		p.stepId = ids[i] ?? null;
-		p.actions += 3;
-		const loop = m.steps.find((x) => x.kind === 'repeat' && order(x.steps).includes(p.stepId ?? ''));
-		p.loops = loop && loop.kind === 'repeat' ? [{ id: loop.id, iteration: 1 + (Math.floor(tick / 12) % loop.times), times: loop.times }] : [];
 		emit('run:progress', { ...p });
 	}, 100);
 }
 
 let recTimer: ReturnType<typeof setInterval> | null = null;
+
+const exports = new Map<string, Macro[]>();
 
 export const mock = {
 	listen(event: string, handler: Handler) {
@@ -163,14 +182,20 @@ export const mock = {
 				} satisfies Bootstrap;
 			case 'save_macro': {
 				const m = args.m as Macro;
+				const error = chainError([...library.filter((x) => x.id !== m.id), m]);
+				if (error) throw new Error(error);
 				const i = library.findIndex((x) => x.id === m.id);
 				if (i >= 0) library[i] = structuredClone(m);
 				else library.push(structuredClone(m));
 				return;
 			}
-			case 'delete_macro':
-				library.splice(library.findIndex((x) => x.id === args.id), 1);
+			case 'delete_macro': {
+				const error = deleteError(library, args.id as string);
+				if (error) throw new Error(error);
+				const index = library.findIndex((x) => x.id === args.id);
+				if (index >= 0) library.splice(index, 1);
 				return;
+			}
 			case 'set_active_macro':
 			case 'quit':
 				return;
@@ -258,9 +283,31 @@ export const mock = {
 						{ action: { type: 'recordToggle' }, keys: settings.recordHotkey, error: null }
 					]
 				};
-			case 'export_macro':
-			case 'import_macro':
-				throw new Error('Import and export need the desktop app.');
+			case 'export_macro': {
+				const root = args.m as Macro;
+				const bundle = new Map([[root.id, root]]);
+				for (const macro of bundle.values()) for (const id of directCallees(macro.steps)) {
+					const callee = library.find((m) => m.id === id);
+					if (!callee) throw new Error('A called macro no longer exists.');
+					bundle.set(id, callee);
+				}
+				exports.set(args.path as string, structuredClone([...bundle.values()]));
+				return;
+			}
+			case 'import_macro': {
+				const bundle = exports.get(args.path as string);
+				if (!bundle) throw new Error('Export a preview macro to this path first.');
+				const ids = new Map(bundle.map((m) => [m.id, newId()]));
+				const relink = (steps: Step[]): Step[] => steps.map((s) => s.kind === 'call' ? { ...s, macro_id: ids.get(s.macro_id)! } : s.kind === 'repeat' ? { ...s, steps: relink(s.steps) } : s);
+				const imported: Macro[] = [];
+				for (const m of bundle) {
+					let name = m.name;
+					for (let n = 2; [...library, ...imported].some((x) => x.name.toLowerCase() === name.toLowerCase()); n++) name = `${m.name} ${n}`;
+					imported.push({ ...m, id: ids.get(m.id)!, name, hotkey: null, steps: relink(m.steps.map(cloneStep)) });
+				}
+				library.push(...structuredClone(imported));
+				return imported;
+			}
 		}
 		throw new Error(`mock: unknown command ${cmd}`);
 	}

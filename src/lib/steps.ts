@@ -5,7 +5,7 @@ import type { Kind, Step } from './types';
 import { newId } from './id';
 
 /** A sensible starting point for each kind of step the user can add. */
-export function newStep(kind: Kind): Step {
+export function newStep(kind: Kind, macroId?: string): Step {
 	const id = newId();
 	const base = { id, enabled: true };
 	switch (kind) {
@@ -31,6 +31,9 @@ export function newStep(kind: Kind): Step {
 			return { ...base, kind, text: '', delay_ms: 30 };
 		case 'wait':
 			return { ...base, kind, ms: 1000, jitter_ms: 0 };
+		case 'call':
+			if (!macroId) throw new Error('Pick a macro to run first.');
+			return { ...base, kind, macro_id: macroId };
 		case 'repeat':
 			return { ...base, kind, times: 3, steps: [] };
 	}

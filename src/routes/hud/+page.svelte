@@ -21,6 +21,7 @@
 	const key = (t: string) => hotkeys.find((h) => h.action.type === t && !h.error)?.keys;
 	const step = $derived(macro && progress?.stepId ? find(macro.steps, progress.stepId) : null);
 	const loop = $derived(progress?.loops.at(-1));
+	const call = $derived(progress?.calls.at(-1));
 
 	onMount(() => {
 		document.documentElement.classList.add('hud-root');
@@ -71,9 +72,9 @@
 			<span class="lines">
 				<strong>
 					{progress.phase === 'paused' ? 'Paused' : progress.macroName}
-					{#if loop}<span class="dim"> · pass {formatCount(loop.iteration)}{loop.times ? `/${formatCount(loop.times)}` : ''}</span>{/if}
+					{#if !call && loop}<span class="dim"> · pass {formatCount(loop.iteration)}{loop.times ? `/${formatCount(loop.times)}` : ''}</span>{/if}
 				</strong>
-				<span class="step">{progress.warning ?? (step ? describe(step) : 'Running')}</span>
+				<span class="step">{progress.warning ?? (call ? `Running “${call.macroName}”, pass ${formatCount(call.cycle)}${call.cycles ? `/${formatCount(call.cycles)}` : ''}` : step ? describe(step) : 'Running')}</span>
 			</span>
 			<span class="side">
 				<span class="clock">{formatClock(progress.elapsedMs)}</span>

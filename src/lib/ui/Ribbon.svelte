@@ -12,13 +12,14 @@
 	const threads = $derived.by(() => {
 		const out: { id: string; cat: string; weight: number; off: boolean; nested: boolean }[] = [];
 		walk(macro.steps, (s: Step, depth) => {
-			const ms = s.kind === 'repeat' ? 0 : (estimateMs([{ ...s, enabled: true }]) ?? 0);
+			const ms = s.kind === 'repeat' ? 0 : (estimateMs([{ ...s, enabled: true }], (id) => app.macros.find((m) => m.id === id)) ?? 0);
 			out.push({ id: s.id, cat: CATEGORY[s.kind], weight: s.kind === 'repeat' ? 0.5 : 1 + Math.log10(1 + ms / 20), off: !s.enabled, nested: depth > 0 });
 		});
 		return out;
 	});
 	const run = $derived(app.progress?.macroId === macro.id ? app.progress : null);
-	const at = $derived(run?.stepId ? threads.findIndex((t) => t.id === run.stepId) : -1);
+	const activeId = $derived(run?.calls[0]?.id ?? run?.stepId);
+	const at = $derived(activeId ? threads.findIndex((t) => t.id === activeId) : -1);
 	const total = $derived(threads.reduce((sum, t) => sum + t.weight, 0) || 1);
 	/** Centre of the active thread, as a fraction of the ribbon. */
 	const shuttleAt = $derived.by(() => {

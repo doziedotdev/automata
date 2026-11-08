@@ -2,7 +2,7 @@
 // the recording review, accessible labels and tooltips. The chain editor renders its
 // own richer, editable version of the same sentences.
 
-import type { Kind, Step } from './types';
+import type { Kind, Macro, Step } from './types';
 import { formatDuration, plural, textSegments, visibleWhitespace } from './format';
 
 /** The three punch positions: mouse, keyboard, time. Kinds read by their pattern. */
@@ -15,7 +15,7 @@ export const CATEGORY: Record<Kind, Category> = {
 	move: 'motion', drag: 'motion', path: 'motion',
 	key: 'keys', key_down: 'keys', key_up: 'keys', type: 'keys',
 	wait: 'time',
-	repeat: 'loop'
+	repeat: 'loop', call: 'loop'
 };
 
 export const HOLES: Record<Category, Holes> = {
@@ -30,12 +30,12 @@ export const KIND_LABEL: Record<Kind, string> = {
 	click: 'Click', press: 'Hold mouse button', release: 'Release mouse button', scroll: 'Scroll',
 	move: 'Move', drag: 'Drag', path: 'Recorded movement',
 	key: 'Press keys', key_down: 'Hold keys', key_up: 'Release keys', type: 'Type text',
-	wait: 'Wait', repeat: 'Repeat'
+	wait: 'Wait', repeat: 'Repeat', call: 'Run macro'
 };
 
 const at = (p: { x: number; y: number } | null) => (p ? `at ${p.x}, ${p.y}` : 'where the mouse is');
 
-export function describe(s: Step): string {
+export function describe(s: Step, lookup?: (id: string) => Macro | undefined): string {
 	switch (s.kind) {
 		case 'click': {
 			const button = s.button === 'left' ? '' : `${s.button} `;
@@ -74,17 +74,27 @@ export function describe(s: Step): string {
 		}
 		case 'wait':
 			return `Wait ${formatDuration(s.ms)}${s.jitter_ms ? `, give or take ${formatDuration(s.jitter_ms)}` : ''}`;
+		case 'call':
+			return lookup?.(s.macro_id) ? `Run macro “${lookup(s.macro_id)!.name}”` : 'Run deleted macro';
 		case 'repeat':
 			return s.times === 0 ? 'Repeat forever' : `Repeat ${plural(s.times, 'time')}`;
 	}
 }
 
 /** Rough duration of one pass through the steps, for "about 32 s per run". `null` when unbounded. */
-export function estimateMs(steps: Step[]): number | null {
+export function estimateMs(steps: Step[], lookup?: (id: string) => Macro | undefined, speed = 1, seen: string[] = []): number | null {
 	let total = 0;
 	for (const s of steps) {
 		if (!s.enabled) continue;
 		switch (s.kind) {
+			case 'call': {
+				const callee = lookup?.(s.macro_id);
+				if (!callee || !callee.repeat || seen.includes(callee.id) || seen.length >= 8) return null;
+				const inner = estimateMs(callee.steps, lookup, callee.speed || 1, [...seen, callee.id]);
+				if (inner === null) return null;
+				total += inner * callee.repeat * speed;
+				break;
+			}
 			case 'click':
 				total += Math.max(0, s.count - 1) * s.interval_ms + s.count * s.hold_ms;
 				break;
@@ -108,12 +118,12 @@ export function estimateMs(steps: Step[]): number | null {
 				break;
 			case 'repeat': {
 				if (s.times === 0) return null;
-				const inner = estimateMs(s.steps);
+				const inner = estimateMs(s.steps, lookup, speed, seen);
 				if (inner === null) return null;
-				total += inner * s.times;
+				total += inner * s.times * speed;
 				break;
 			}
 		}
 	}
-	return total;
+	return total / speed;
 }

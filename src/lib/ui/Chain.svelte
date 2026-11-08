@@ -4,6 +4,7 @@
 	import { app } from '$lib/app.svelte';
 	import * as tree from '$lib/steps';
 	import { parseScript, printScript } from '$lib/script';
+	import { chainError, validTargets } from '$lib/chain';
 	import { plural } from '$lib/format';
 	import type { Kind, Step } from '$lib/types';
 	import type { ChainContext, InsertAt } from './chain';
@@ -66,7 +67,11 @@
 	async function add(kind: Kind) {
 		const at = adding?.at ?? { end: true };
 		adding = null;
-		const step = tree.newStep(kind);
+		// Default to a macro that ends, so the steps after this one run.
+		const targets = kind === 'call' ? validTargets(app.macros, m.id) : [];
+		const target = targets.find((t) => t.repeat !== 0) ?? targets[0];
+		if (kind === 'call' && !target) return;
+		const step = tree.newStep(kind, target?.id);
 		app.editSteps((steps) => insert(steps, at, [step]));
 		selectOnly(step.id);
 		await tick();
@@ -180,7 +185,7 @@
 	});
 
 	$effect(() => {
-		const id = runningHere?.stepId;
+		const id = runningHere?.calls[0]?.id ?? runningHere?.stepId;
 		void numbers;
 		void layout;
 		if (!id || !content) {
@@ -208,7 +213,7 @@
 		const roots = tree.rootsOf(m.steps, app.selection);
 		if (!roots.length) return;
 		const steps = roots.map((id) => tree.find(m.steps, id)!).map((s) => $state.snapshot(s) as Step);
-		await navigator.clipboard.writeText(printScript(steps));
+		await navigator.clipboard.writeText(printScript(steps, app.macros));
 		if (cut) remove(roots);
 		else app.toast(`Copied ${plural(roots.length, 'step')} as text. Paste into any macro, or share it.`, 'success');
 	}
@@ -220,13 +225,15 @@
 		} catch {
 			return;
 		}
-		const r = parseScript(text, m.steps);
+		const r = parseScript(text, m.steps, app.macros);
 		if (!r.ok) {
 			app.toast(`The clipboard isn’t a list of steps (line ${r.error.line}: ${r.error.message}).`, 'error');
 			return;
 		}
 		// Fresh ids, so pasting twice gives two copies.
 		const items = r.steps.map(tree.cloneStep);
+		const error = chainError(app.macros.map((x) => x.id === m.id ? { ...x, steps: [...x.steps, ...items] } : x));
+		if (error) return app.toast(error, 'error');
 		const after = app.selection.at(-1) ?? null;
 		app.editSteps((s) => tree.insertAfter(s, after, items));
 		app.selection = items.map((s) => s.id);

@@ -14,7 +14,7 @@
 // Recorded movement cannot be typed, so it prints as a reference to the existing step
 // (`path #id (84 points, 1.2s)`) that survives edits around it.
 
-import type { Action, Curve, MouseButton, Point, Sample, Step } from './types';
+import type { Action, Curve, Macro, MouseButton, Point, Sample, Step } from './types';
 import { parseCombo } from './keys';
 import { newId } from './id';
 import { formatMs } from './format';
@@ -30,7 +30,7 @@ export type ParseResult = { ok: true; steps: Step[] } | { ok: false; error: Scri
 const COMMANDS = new Set([
 	'click', 'doubleclick', 'double', 'press', 'release', 'mousedown', 'mouseup', 'move', 'drag',
 	'path', 'scroll', 'key', 'keydown', 'keyup', 'hold', 'type', 'wait', 'sleep', 'delay',
-	'repeat', 'loop', 'forever', 'skip'
+	'repeat', 'loop', 'forever', 'skip', 'run'
 ]);
 const BUTTONS = new Set<string>(['left', 'right', 'middle', 'x1', 'x2']);
 const CURVES = new Set<string>(['instant', 'linear', 'ease', 'human']);
@@ -59,7 +59,8 @@ class Parser {
 	pos = 0;
 	constructor(
 		private src: string,
-		private prev: Prev
+		private prev: Prev,
+		private library: Macro[]
 	) {}
 
 	// --- scanning -------------------------------------------------------------------
@@ -297,7 +298,7 @@ class Parser {
 	}
 
 	private idFor(step: Step): string {
-		return this.prev.byLine.get(printHead({ ...step, id: '' } as Step))?.shift() ?? newId();
+		return this.prev.byLine.get(printHead({ ...step, id: '' } as Step, this.library))?.shift() ?? newId();
 	}
 
 	private finish(action: Action, enabled: boolean, existingId?: string): Step {
@@ -408,6 +409,15 @@ class Parser {
 				if (this.accept('every')) delay_ms = this.duration();
 				this.end('a type');
 				return this.finish({ kind: 'type', text, delay_ms }, enabled);
+			}
+			case 'run': {
+				this.accept('macro');
+				const start = this.pos;
+				const name = this.string();
+				const target = this.library.find((m) => m.name.toLowerCase() === name.toLowerCase());
+				if (!target) throw new Fail(start, `Unknown macro “${name}”. Pick a saved macro name.`);
+				this.end('a macro call');
+				return this.finish({ kind: 'call', macro_id: target.id }, enabled);
 			}
 			case 'wait':
 			case 'sleep':
@@ -611,14 +621,14 @@ function lineCol(src: string, pos: number): { line: number; col: number } {
  * Parse a script. `previous` is the macro's current steps: unchanged lines keep their
  * step ids (so selection and undo stay stable) and `#id` references resolve against it.
  */
-export function parseScript(src: string, previous: Step[] = []): ParseResult {
+export function parseScript(src: string, previous: Step[] = [], library: Macro[] = []): ParseResult {
 	const all = flatten(previous);
 	const byLine = new Map<string, string[]>();
 	for (const s of all) {
-		const key = printHead({ ...s, id: '' } as Step);
+		const key = printHead({ ...s, id: '' } as Step, library);
 		byLine.set(key, [...(byLine.get(key) ?? []), s.id]);
 	}
-	const parser = new Parser(src, { byId: new Map(all.map((s) => [s.id, s])), byLine });
+	const parser = new Parser(src, { byId: new Map(all.map((s) => [s.id, s])), byLine }, library);
 	try {
 		return { ok: true, steps: parser.block(null) };
 	} catch (e) {
@@ -637,7 +647,7 @@ function samplesSummary(samples: Sample[]): string {
 }
 
 /** One step's own line: no children, note or skip prefix. */
-export function printHead(s: Step): string {
+export function printHead(s: Step, library: Macro[] = []): string {
 	switch (s.kind) {
 		case 'click': {
 			const parts = [s.button === 'left' ? 'click' : `${s.button} click`];
@@ -699,18 +709,20 @@ export function printHead(s: Step): string {
 		}
 		case 'wait':
 			return `wait ${formatMs(s.ms)}` + (s.jitter_ms > 0 ? ` ±${formatMs(s.jitter_ms)}` : '');
+		case 'call':
+			return `run ${JSON.stringify(library.find((m) => m.id === s.macro_id)?.name ?? `[Deleted macro: ${s.macro_id}]`)}`;
 		case 'repeat':
 			return s.times === 0 ? 'repeat forever {' : `repeat ${s.times}x {`;
 	}
 }
 
-export function printScript(steps: Step[], indent = ''): string {
+export function printScript(steps: Step[], library: Macro[] = [], indent = ''): string {
 	const lines: string[] = [];
 	for (const s of steps) {
 		const note = s.note ? `  // ${s.note}` : '';
-		lines.push(`${indent}${s.enabled ? '' : 'skip '}${printHead(s)}${note}`);
+		lines.push(`${indent}${s.enabled ? '' : 'skip '}${printHead(s, library)}${note}`);
 		if (s.kind === 'repeat') {
-			const inner = printScript(s.steps, indent + '  ');
+			const inner = printScript(s.steps, library, indent + '  ');
 			if (inner) lines.push(inner);
 			lines.push(`${indent}}`);
 		}

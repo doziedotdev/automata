@@ -3,6 +3,7 @@
 	import { app } from '$lib/app.svelte';
 	import { parseScript, printScript, type ScriptError } from '$lib/script';
 	import type { Step } from '$lib/types';
+	import { chainError } from '$lib/chain';
 
 	const m = $derived(app.current!);
 
@@ -18,7 +19,7 @@
 
 	// Follow outside changes (undo, the chain view, switching macros) while not typing.
 	$effect(() => {
-		const printed = printScript($state.snapshot(m.steps) as Step[]);
+		const printed = printScript($state.snapshot(m.steps) as Step[], app.macros);
 		if (!focused && printed !== shown) {
 			text = printed;
 			shown = printed;
@@ -28,14 +29,16 @@
 
 	function apply() {
 		const current = $state.snapshot(m.steps) as Step[];
-		const r = parseScript(text, current);
+		const r = parseScript(text, current, app.macros);
 		if (!r.ok) {
 			error = r.error;
 			return;
 		}
+		const invalid = chainError(app.macros.map((x) => x.id === m.id ? { ...x, steps: r.steps } : x));
+		if (invalid) { error = { line: 1, col: 1, message: invalid }; return; }
 		error = null;
-		const next = printScript(r.steps);
-		if (next !== printScript(current)) {
+		const next = printScript(r.steps, app.macros);
+		if (next !== printScript(current, app.macros)) {
 			app.editSteps((s) => s.splice(0, s.length, ...r.steps), 'script');
 		}
 		shown = next;
@@ -109,7 +112,7 @@
 	}
 
 	const TOKEN =
-		/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(#[a-z0-9_-]+)|(±|\+-)?(\b\d+(?:\.\d+)?\s*(?:ms|msecs?|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|px|x|×|times?)?\b|[x×]\d+\b)|(\b(?:skip|double|click|doubleclick|mousedown|mouseup|press|release|move|drag|path|scroll|key|keydown|keyup|hold|type|wait|sleep|delay|repeat|loop|forever)\b)|([{}])/gi;
+		/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(#[a-z0-9_-]+)|(±|\+-)?(\b\d+(?:\.\d+)?\s*(?:ms|msecs?|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|px|x|×|times?)?\b|[x×]\d+\b)|(\b(?:skip|double|click|doubleclick|mousedown|mouseup|press|release|move|drag|path|scroll|key|keydown|keyup|hold|type|wait|sleep|delay|repeat|loop|forever|run|macro)\b)|([{}])/gi;
 
 	function escape(s: string) {
 		return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -162,6 +165,7 @@
 				['wait 1-3s', 'random in a range'],
 				['repeat 3x {\n  …\n}', 'loop a block'],
 				['repeat forever {\n  …\n}', 'until you stop it'],
+				['run "Macro name"', 'saved macro, with its own runs and speed'],
 				['skip click', 'keep, but don’t run']
 			]
 		}

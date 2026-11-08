@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parseScript, printScript } from './script';
 import type { Step } from './types';
+import type { Macro } from './types';
 
 function parse(src: string, prev: Step[] = []): Step[] {
 	const r = parseScript(src, prev);
@@ -204,5 +205,28 @@ describe('printing', () => {
 		expect(back[0].id).toBe('a');
 		expect(back[1].id).not.toBe('b');
 		expect(back[2].id).toBe('c');
+	});
+});
+
+describe('macro calls', () => {
+	const library: Macro[] = [{ id: 'saved', name: 'Restock', steps: [], repeat: 3, speed: 2, created: 0, updated: 0 }];
+	test('run and run macro resolve names without case and round-trip with stable ids', () => {
+		for (const text of ['run "restock"', 'run macro "RESTOCK"']) {
+			const result = parseScript(text, [], library);
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			expect(result.steps[0]).toMatchObject({ kind: 'call', macro_id: 'saved' });
+			const printed = printScript(result.steps, library);
+			expect(printed).toBe('run "Restock"');
+			expect(parseScript(printed, result.steps, library)).toEqual(result);
+		}
+	});
+	test('unknown names and missing ids fail clearly', () => {
+		const unknown = parseScript('run "Gone"', [], library);
+		expect(unknown.ok).toBe(false);
+		if (!unknown.ok) expect(unknown.error.message).toContain('Unknown macro “Gone”');
+		const printed = printScript([{ id: 'call', enabled: true, kind: 'call', macro_id: 'missing' }], library);
+		expect(printed).toContain('[Deleted macro: missing]');
+		expect(parseScript(printed, [], library).ok).toBe(false);
 	});
 });

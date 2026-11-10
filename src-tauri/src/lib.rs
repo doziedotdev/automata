@@ -228,8 +228,12 @@ fn on_hotkey(h: &AppHandle, action: HotkeyAction) {
         HotkeyAction::Macro { id } => {
             if app.engine.running_macro().is_some() {
                 app.engine.stop();
-            } else if let Some(m) = app.macros.lock().unwrap().get(&id).cloned() {
-                start_run(h, m, 0);
+            } else {
+                // Release the library lock before start_run resolves the macro's callees.
+                let m = app.macros.lock().unwrap().get(&id).cloned();
+                if let Some(m) = m {
+                    start_run(h, m, 0);
+                }
             }
         }
     }

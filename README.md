@@ -62,6 +62,10 @@ Run names match saved macros without regard to letter case. Renames keep the ref
 - Apps running as administrator only accept input from apps that also run as administrator.
 - Macros are stored as JSON in `%APPDATA%\com.automata.app\macros`, one `<id>.json` file per macro. The name lives inside the file, so renaming never moves the file.
 
+## Fixes in 0.2.1
+
+- Starting a macro with its own hotkey no longer deadlocks the macro library. This also prevents later edits and run requests from hanging behind that lock.
+
 ## Development
 
 Requirements: Rust (MSVC toolchain), the Visual Studio C++ Build Tools, Bun, and WebView2 (built into Windows 11).
